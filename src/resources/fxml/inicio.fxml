@@ -1,0 +1,81 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.TableColumn?>
+<?import javafx.scene.control.TableView?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.StackPane?>
+<?import javafx.scene.layout.VBox?>
+<?import javafx.scene.shape.SVGPath?>
+
+<VBox xmlns="http://javafx.com/javafx" xmlns:fx="http://javafx.com/fxml"
+      fx:controller="com.storepro.controller.InicioController" spacing="20">
+
+    <!-- Tarjetas de métricas -->
+    <HBox spacing="16">
+        <HBox styleClass="card, metric-card" spacing="14" HBox.hgrow="ALWAYS" maxWidth="Infinity">
+            <StackPane styleClass="metric-icon, metric-blue">
+                <SVGPath content="M20 2H4c-1 0-2 .9-2 2v3.01c0 .72.43 1.34 1 1.69V20c0 1.1 1.1 2 2 2h14c.9 0 2-.9 2-2V8.7c.57-.35 1-.97 1-1.69V4c0-1.1-1-2-2-2zm-5 12H9v-2h6v2zm5-7H4V4l16-.02V7z"/>
+            </StackPane>
+            <VBox spacing="2">
+                <Label text="Total de productos" styleClass="metric-label"/>
+                <Label fx:id="lblTotalProductos" text="0" styleClass="metric-value"/>
+                <Label text="En catálogo" styleClass="metric-hint"/>
+            </VBox>
+        </HBox>
+
+        <HBox styleClass="card, metric-card" spacing="14" HBox.hgrow="ALWAYS" maxWidth="Infinity">
+            <StackPane styleClass="metric-icon, metric-amber">
+                <SVGPath content="M1 21h22L12 2 1 21zm12-3h-2v-2h2v2zm0-4h-2v-4h2v4z"/>
+            </StackPane>
+            <VBox spacing="2">
+                <Label text="Alertas de stock bajo" styleClass="metric-label"/>
+                <Label fx:id="lblStockBajo" text="0" styleClass="metric-value"/>
+                <Label fx:id="lblStockBajoHint" text="" styleClass="metric-hint"/>
+            </VBox>
+        </HBox>
+
+        <HBox styleClass="card, metric-card" spacing="14" HBox.hgrow="ALWAYS" maxWidth="Infinity">
+            <StackPane styleClass="metric-icon, metric-green">
+                <SVGPath content="M11.8 10.9c-2.27-.59-3-1.2-3-2.15 0-1.09 1.01-1.85 2.7-1.85 1.78 0 2.44.85 2.5 2.1h2.21c-.07-1.72-1.12-3.3-3.21-3.81V3h-3v2.16c-1.94.42-3.5 1.68-3.5 3.61 0 2.31 1.91 3.46 4.7 4.13 2.5.6 3 1.48 3 2.41 0 .69-.49 1.79-2.7 1.79-2.06 0-2.87-.92-2.98-2.1h-2.2c.12 2.19 1.76 3.42 3.68 3.83V21h3v-2.15c1.95-.37 3.5-1.5 3.5-3.55 0-2.84-2.43-3.81-4.7-4.4z"/>
+            </StackPane>
+            <VBox spacing="2">
+                <Label text="Ventas de hoy" styleClass="metric-label"/>
+                <Label fx:id="lblMontoHoy" text="S/ 0.00" styleClass="metric-value"/>
+                <HBox spacing="4">
+                    <Label fx:id="lblVentasHoy" text="0" styleClass="metric-hint"/>
+                    <Label text="transacciones" styleClass="metric-hint"/>
+                </HBox>
+            </VBox>
+        </HBox>
+
+        <HBox styleClass="card, metric-card" spacing="14" HBox.hgrow="ALWAYS" maxWidth="Infinity">
+            <StackPane styleClass="metric-icon, metric-violet">
+                <SVGPath content="M3.5 18.49l6-6.01 4 4L22 6.92l-1.41-1.41-7.09 7.97-4-4L2 16.99z"/>
+            </StackPane>
+            <VBox spacing="2">
+                <Label text="Valor del inventario" styleClass="metric-label"/>
+                <Label fx:id="lblValorInventario" text="S/ 0.00" styleClass="metric-value"/>
+                <Label text="A precio de costo" styleClass="metric-hint"/>
+            </VBox>
+        </HBox>
+    </HBox>
+
+    <!-- Productos con stock bajo -->
+    <VBox styleClass="card" spacing="12" VBox.vgrow="ALWAYS">
+        <HBox alignment="CENTER_LEFT" spacing="10">
+            <Label text="Productos que requieren reposición" styleClass="card-title"/>
+            <Label text="Reponer vía Compras" styleClass="badge, badge-amber"/>
+        </HBox>
+        <TableView fx:id="tablaStockBajo" VBox.vgrow="ALWAYS">
+            <columnResizePolicy><TableView fx:constant="CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN"/></columnResizePolicy>
+            <placeholder><Label text="¡Todo en orden! No hay productos con stock bajo." styleClass="hint"/></placeholder>
+            <columns>
+                <TableColumn fx:id="colId" text="ID" prefWidth="80"/>
+                <TableColumn fx:id="colNombre" text="Producto" prefWidth="420"/>
+                <TableColumn fx:id="colCategoria" text="Categoría" prefWidth="180"/>
+                <TableColumn fx:id="colStock" text="Stock" prefWidth="100"/>
+            </columns>
+        </TableView>
+    </VBox>
+</VBox>

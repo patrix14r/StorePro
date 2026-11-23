@@ -1,0 +1,86 @@
+package com.storepro.util;
+
+import javafx.fxml.FXMLLoader;
+import javafx.scene.Parent;
+import javafx.scene.Scene;
+import javafx.scene.control.DialogPane;
+import javafx.stage.Stage;
+
+import java.io.IOException;
+import java.net.URL;
+
+/**
+ * Carga centralizada de vistas FXML y hojas de estilo.
+ * <p>
+ * Los recursos viven en {@code src/resources} (marcado como <i>Resources Root</i>),
+ * por lo que se resuelven como {@code /fxml/...} y {@code /css/...}. Si el IDE no
+ * tiene marcado ese directorio, se usa como respaldo {@code /resources/fxml/...}.
+ */
+public final class VistaUtil {
+
+    private static final String CSS = "storepro.css";
+
+    private VistaUtil() {
+    }
+
+    public static URL recurso(String carpeta, String archivo) {
+        URL url = VistaUtil.class.getResource("/" + carpeta + "/" + archivo);
+        if (url == null) {
+            url = VistaUtil.class.getResource("/resources/" + carpeta + "/" + archivo);
+        }
+        if (url == null) {
+            throw new IllegalStateException("No se encontró el recurso '" + carpeta + "/" + archivo
+                    + "'. Verifique que src/resources esté marcado como Resources Root.");
+        }
+        return url;
+    }
+
+    public static FXMLLoader loader(String fxml) {
+        return new FXMLLoader(recurso("fxml", fxml));
+    }
+
+    public static String hojaEstilos() {
+        return recurso("css", CSS).toExternalForm();
+    }
+
+    public static void aplicarEstilos(Scene scene) {
+        scene.getStylesheets().setAll(hojaEstilos());
+    }
+
+    public static void aplicarEstilos(DialogPane pane) {
+        try {
+            pane.getStylesheets().setAll(hojaEstilos());
+            pane.getStyleClass().add("dialogo");
+        } catch (IllegalStateException e) {
+            // Sin hoja de estilos el diálogo sigue siendo funcional.
+        }
+    }
+
+    /** Muestra la pantalla de login en el Stage indicado. */
+    public static void mostrarLogin(Stage stage) throws IOException {
+        Parent root = loader("login.fxml").load();
+        cambiarEscena(stage, root, 960, 620, "StorePro POS · Acceso al sistema");
+        stage.setResizable(false);
+    }
+
+    /** Muestra el dashboard principal en el Stage indicado. */
+    public static void mostrarMenu(Stage stage) throws IOException {
+        Parent root = loader("menu.fxml").load();
+        stage.setResizable(true);
+        cambiarEscena(stage, root, 1320, 820, "StorePro POS · Punto de Venta");
+        stage.setMinWidth(1150);
+        stage.setMinHeight(720);
+    }
+
+    private static void cambiarEscena(Stage stage, Parent root, double w, double h, String titulo) {
+        Scene scene = new Scene(root, w, h);
+        aplicarEstilos(scene);
+        stage.setMinWidth(0);
+        stage.setMinHeight(0);
+        stage.setTitle(titulo);
+        stage.setScene(scene);
+        stage.sizeToScene();
+        stage.centerOnScreen();
+        stage.show();
+    }
+}
