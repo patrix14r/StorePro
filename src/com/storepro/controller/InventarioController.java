@@ -31,7 +31,7 @@ public class InventarioController implements Refrescable {
 
     /** Valor de la pastilla "Todas". */
     private static final int TODAS = -1;
-    /** Productos con {@code id_categoria} NULL (la FK usa ON DELETE SET NULL); JDBC los lee como 0. */
+    /** Productos con {@code id_categoria} NULL (datos heredados; la columna admite NULL); JDBC los lee como 0. */
     private static final int SIN_CATEGORIA = 0;
 
     @FXML private TextField txtBusqueda;

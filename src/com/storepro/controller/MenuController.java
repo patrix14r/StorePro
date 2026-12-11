@@ -43,7 +43,9 @@ public class MenuController {
         INVENTARIO("inventario.fxml", "Inventario", "Catálogo de productos y existencias", false),
         CAJA("caja.fxml", "Caja", "Registro de ventas y cobro", false),
         COMPRAS("compras.fxml", "Compras", "Ingreso de mercadería por proveedor", true),
-        MANTENIMIENTO("mantenimiento.fxml", "Mantenimiento", "Edición de productos e historial de ventas", true),
+        PROVEEDORES("proveedores.fxml", "Proveedores", "Proveedores, su catálogo y precios referenciales", true),
+        CLIENTES("clientes.fxml", "Clientes", "Personas (DNI) y empresas (RUC) que compran en la tienda", true),
+        MANTENIMIENTO("mantenimiento.fxml", "Mantenimiento", "Productos, categorías e historial de ventas", true),
         EMPLEADOS("empleados.fxml", "Empleados", "Gestión de usuarios y roles", true);
 
         final String fxml;
@@ -69,6 +71,8 @@ public class MenuController {
     @FXML private Button btnInventario;
     @FXML private Button btnCaja;
     @FXML private Button btnCompras;
+    @FXML private Button btnProveedores;
+    @FXML private Button btnClientes;
     @FXML private Button btnMantenimiento;
     @FXML private Button btnEmpleados;
     @FXML private Label lblSeccionAdmin;
@@ -92,6 +96,8 @@ public class MenuController {
         botones.put(Vista.INVENTARIO, btnInventario);
         botones.put(Vista.CAJA, btnCaja);
         botones.put(Vista.COMPRAS, btnCompras);
+        botones.put(Vista.PROVEEDORES, btnProveedores);
+        botones.put(Vista.CLIENTES, btnClientes);
         botones.put(Vista.MANTENIMIENTO, btnMantenimiento);
         botones.put(Vista.EMPLEADOS, btnEmpleados);
 
@@ -171,6 +177,8 @@ public class MenuController {
     @FXML private void irInventario() { navegar(Vista.INVENTARIO); }
     @FXML private void irCaja() { navegar(Vista.CAJA); }
     @FXML private void irCompras() { navegar(Vista.COMPRAS); }
+    @FXML private void irProveedores() { navegar(Vista.PROVEEDORES); }
+    @FXML private void irClientes() { navegar(Vista.CLIENTES); }
     @FXML private void irMantenimiento() { navegar(Vista.MANTENIMIENTO); }
     @FXML private void irEmpleados() { navegar(Vista.EMPLEADOS); }
 

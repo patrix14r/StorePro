@@ -45,7 +45,10 @@ CREATE TABLE categorias (
     nombre       VARCHAR(50)  NOT NULL,
     descripcion  VARCHAR(100) NULL,
     CONSTRAINT pk_categorias PRIMARY KEY (id_categoria),
-    CONSTRAINT uq_categorias_nombre UNIQUE (nombre)
+    -- La colación utf8mb4_unicode_ci compara sin distinguir mayúsculas ni tildes:
+    -- 'bebidas' y 'Bebidas' son duplicados. El servicio además normaliza los espacios.
+    CONSTRAINT uq_categorias_nombre UNIQUE (nombre),
+    CONSTRAINT ck_categorias_nombre CHECK (CHAR_LENGTH(TRIM(nombre)) > 0)
 ) ENGINE = InnoDB;
 
 -- 2. Productos
@@ -59,8 +62,11 @@ CREATE TABLE productos (
     id_categoria  INT           NULL,
     CONSTRAINT pk_productos PRIMARY KEY (id_producto),
     CONSTRAINT uq_productos_codigo UNIQUE (codigo_barras),
+    -- RESTRICT: una categoría con productos asociados no puede eliminarse.
     CONSTRAINT fk_productos_categoria FOREIGN KEY (id_categoria)
-        REFERENCES categorias (id_categoria) ON UPDATE CASCADE ON DELETE SET NULL,
+        REFERENCES categorias (id_categoria) ON UPDATE CASCADE ON DELETE RESTRICT,
+    CONSTRAINT ck_productos_codigo        CHECK (codigo_barras REGEXP '^[0-9A-Za-z-]{3,20}$'),
+    CONSTRAINT ck_productos_nombre        CHECK (CHAR_LENGTH(TRIM(nombre)) > 0),
     CONSTRAINT ck_productos_precio_compra CHECK (precio_compra > 0),
     CONSTRAINT ck_productos_precio_venta  CHECK (precio_venta > 0),
     CONSTRAINT ck_productos_stock         CHECK (stock >= 0)
@@ -78,15 +84,17 @@ CREATE TABLE usuarios (
     CONSTRAINT ck_usuarios_rol CHECK (rol IN ('Administrador', 'Cajero'))
 ) ENGINE = InnoDB;
 
--- 4. Clientes (id_cliente = 1 es "Público General")
+-- 4. Clientes (id_cliente = 1 es "Público General", protegido por triggers)
+--    documento: DNI de 8 dígitos (persona) o RUC de 11 dígitos (empresa).
 CREATE TABLE clientes (
     id_cliente      INT          NOT NULL AUTO_INCREMENT,
-    dni             VARCHAR(8)   NOT NULL,
+    documento       VARCHAR(11)  NOT NULL,
     nombre_completo VARCHAR(100) NOT NULL,
     telefono        VARCHAR(9)   NULL,
     CONSTRAINT pk_clientes PRIMARY KEY (id_cliente),
-    CONSTRAINT uq_clientes_dni UNIQUE (dni),
-    CONSTRAINT ck_clientes_dni      CHECK (dni REGEXP '^[0-9]{8}$'),
+    CONSTRAINT uq_clientes_documento UNIQUE (documento),
+    CONSTRAINT ck_clientes_documento CHECK (documento REGEXP '^([0-9]{8}|[0-9]{11})$'),
+    CONSTRAINT ck_clientes_nombre    CHECK (CHAR_LENGTH(TRIM(nombre_completo)) > 0),
     CONSTRAINT ck_clientes_telefono CHECK (telefono IS NULL OR telefono REGEXP '^[0-9]{9}$')
 ) ENGINE = InnoDB;
 
@@ -99,6 +107,7 @@ CREATE TABLE proveedores (
     CONSTRAINT pk_proveedores PRIMARY KEY (id_proveedor),
     CONSTRAINT uq_proveedores_ruc UNIQUE (ruc),
     CONSTRAINT ck_proveedores_ruc      CHECK (ruc REGEXP '^[0-9]{11}$'),
+    CONSTRAINT ck_proveedores_razon    CHECK (CHAR_LENGTH(TRIM(razon_social)) > 0),
     CONSTRAINT ck_proveedores_telefono CHECK (telefono IS NULL OR telefono REGEXP '^[0-9]{9}$')
 ) ENGINE = InnoDB;
 
@@ -179,9 +188,28 @@ CREATE TABLE detalle_compras (
 ) ENGINE = InnoDB;
 
 -- =====================================================================
---  PROCEDIMIENTOS ALMACENADOS
+--  PROCEDIMIENTOS ALMACENADOS Y TRIGGERS
 -- =====================================================================
 DELIMITER //
+
+-- El cliente "Público General" (id 1) no puede modificarse ni eliminarse.
+CREATE TRIGGER trg_clientes_proteger_actualizacion
+BEFORE UPDATE ON clientes
+FOR EACH ROW
+BEGIN
+    IF OLD.id_cliente = 1 THEN
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'El cliente Público General está protegido y no puede modificarse.';
+    END IF;
+END //
+
+CREATE TRIGGER trg_clientes_proteger_eliminacion
+BEFORE DELETE ON clientes
+FOR EACH ROW
+BEGIN
+    IF OLD.id_cliente = 1 THEN
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'El cliente Público General está protegido y no puede eliminarse.';
+    END IF;
+END //
 
 -- Actualiza nombre, precio de venta y stock de un producto (Mantenimiento).
 CREATE PROCEDURE sp_actualizar_producto(
@@ -254,11 +282,12 @@ INSERT INTO usuarios (id_usuario, username, password, nombre_completo, rol) VALU
 (2, 'frank', 'pbkdf2_sha256$120000$FlU6gD3BgnnOZB1UmTz8pw==$41nCWtYqox6EEObfgVtnba/h3badVCyvGRvNAuPpXN4=', 'Frank Chambergo', 'Cajero');
 
 -- Clientes (id 1 = Público General, usado cuando no se ingresa DNI)
-INSERT INTO clientes (id_cliente, dni, nombre_completo, telefono) VALUES
+INSERT INTO clientes (id_cliente, documento, nombre_completo, telefono) VALUES
 (1, '00000000', 'Público General', NULL),
 (2, '45879632', 'María Fernanda Quispe Rojas', '987654321'),
 (3, '70123456', 'Luis Alberto Ramírez Soto',  '912345678'),
-(4, '41236598', 'Rosa Elena Huamán Torres',   NULL);
+(4, '41236598', 'Rosa Elena Huamán Torres',   NULL),
+(5, '20545678901', 'Restaurante El Buen Sabor S.A.C.', '945112233');
 
 -- Categorías
 INSERT INTO categorias (id_categoria, nombre, descripcion) VALUES
@@ -266,7 +295,8 @@ INSERT INTO categorias (id_categoria, nombre, descripcion) VALUES
 (2, 'Lácteos',   'Leche, yogurt y quesos'),
 (3, 'Abarrotes', 'Productos de despensa y uso diario'),
 (4, 'Snacks',    'Piqueos, galletas y papas'),
-(5, 'Limpieza',  'Artículos de aseo y limpieza');
+(5, 'Limpieza',  'Artículos de aseo y limpieza'),
+(6, 'Panadería', NULL);
 
 -- Productos (IDs desde 100)
 INSERT INTO productos (id_producto, codigo_barras, nombre, precio_compra, precio_venta, stock, id_categoria) VALUES

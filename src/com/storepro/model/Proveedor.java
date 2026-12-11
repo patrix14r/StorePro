@@ -5,6 +5,8 @@ public class Proveedor {
     private String ruc;
     private String razonSocial;
     private String telefono;
+    /** Productos de su catálogo (proveedor_producto); solo informativo. */
+    private int cantidadProductos;
 
     public Proveedor() {
     }
@@ -28,9 +30,22 @@ public class Proveedor {
     public String getTelefono() { return telefono; }
     public void setTelefono(String telefono) { this.telefono = telefono; }
 
+    public int getCantidadProductos() { return cantidadProductos; }
+    public void setCantidadProductos(int cantidadProductos) { this.cantidadProductos = cantidadProductos; }
+
+    /** Coincidencia de búsqueda por RUC, razón social o teléfono (case-insensitive). */
+    public boolean coincide(String filtro) {
+        if (filtro == null || filtro.isBlank()) {
+            return true;
+        }
+        String f = filtro.toLowerCase().trim();
+        return (ruc != null && ruc.contains(f))
+                || (razonSocial != null && razonSocial.toLowerCase().contains(f))
+                || (telefono != null && telefono.contains(f));
+    }
+
     @Override
     public String toString() {
-        //
         return razonSocial;
     }
 }

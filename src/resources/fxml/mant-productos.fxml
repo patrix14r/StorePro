@@ -1,0 +1,93 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import com.storepro.controller.Iconos?>
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.ComboBox?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.TableColumn?>
+<?import javafx.scene.control.TableView?>
+<?import javafx.scene.control.TextField?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.Region?>
+<?import javafx.scene.layout.VBox?>
+<?import javafx.scene.shape.SVGPath?>
+
+<HBox xmlns="http://javafx.com/javafx" xmlns:fx="http://javafx.com/fxml"
+      fx:controller="com.storepro.controller.ProductosController" spacing="18">
+
+    <!-- ═══ Catálogo ═══ -->
+    <VBox styleClass="card" spacing="12" HBox.hgrow="ALWAYS">
+        <HBox alignment="CENTER_LEFT" spacing="10">
+            <Label text="Productos" styleClass="card-title"/>
+            <Label fx:id="lblConteo" text="" styleClass="hint"/>
+            <Region HBox.hgrow="ALWAYS"/>
+            <Button text="Nuevo producto" onAction="#nuevo" styleClass="btn, btn-secondary" graphicTextGap="4">
+                <graphic><SVGPath styleClass="icono, icono-sm"><content><Iconos fx:constant="MAS"/></content></SVGPath></graphic>
+            </Button>
+        </HBox>
+        <TextField fx:id="txtBuscar" promptText="Buscar por nombre, código, categoría o ID…" styleClass="search-field"/>
+        <TableView fx:id="tablaProductos" VBox.vgrow="ALWAYS">
+            <columnResizePolicy><TableView fx:constant="CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN"/></columnResizePolicy>
+            <placeholder><Label text="No hay productos que coincidan con la búsqueda." styleClass="hint"/></placeholder>
+            <columns>
+                <TableColumn fx:id="colId" text="ID" prefWidth="55"/>
+                <TableColumn fx:id="colCodigo" text="Código" prefWidth="125" minWidth="120"/>
+                <TableColumn fx:id="colNombre" text="Producto" prefWidth="240"/>
+                <TableColumn fx:id="colCategoria" text="Categoría" prefWidth="110"/>
+                <TableColumn fx:id="colCosto" text="Costo" prefWidth="85"/>
+                <TableColumn fx:id="colPrecio" text="Precio" prefWidth="85"/>
+                <TableColumn fx:id="colStock" text="Stock" prefWidth="65"/>
+            </columns>
+        </TableView>
+    </VBox>
+
+    <!-- ═══ Formulario ═══ -->
+    <VBox styleClass="card" spacing="12" prefWidth="380" minWidth="360" maxWidth="400">
+        <HBox alignment="CENTER_LEFT" spacing="8">
+            <Label fx:id="lblModo" text="Nuevo producto" styleClass="card-title"/>
+            <Region HBox.hgrow="ALWAYS"/>
+            <Label fx:id="lblId" text="" styleClass="badge, badge-slate"/>
+        </HBox>
+
+        <VBox spacing="6">
+            <Label text="Código de barras" styleClass="field-label"/>
+            <TextField fx:id="txtCodigo" promptText="Escanee o escriba el código"/>
+        </VBox>
+        <VBox spacing="6">
+            <Label text="Nombre" styleClass="field-label"/>
+            <TextField fx:id="txtNombre" promptText="Ej.: Leche Gloria Azul Lata 395g"/>
+        </VBox>
+        <HBox spacing="10">
+            <VBox spacing="6" HBox.hgrow="ALWAYS">
+                <Label text="Categoría" styleClass="field-label"/>
+                <ComboBox fx:id="cbxCategoria" promptText="Seleccione" maxWidth="Infinity"/>
+            </VBox>
+            <VBox spacing="6" prefWidth="100">
+                <Label text="Stock" styleClass="field-label"/>
+                <TextField fx:id="txtStock" promptText="0"/>
+            </VBox>
+        </HBox>
+        <HBox spacing="10">
+            <VBox spacing="6" HBox.hgrow="ALWAYS">
+                <Label text="Costo (S/)" styleClass="field-label"/>
+                <TextField fx:id="txtCosto" promptText="0.00"/>
+            </VBox>
+            <VBox spacing="6" HBox.hgrow="ALWAYS">
+                <Label text="Precio de venta (S/)" styleClass="field-label"/>
+                <TextField fx:id="txtPrecio" promptText="0.00"/>
+            </VBox>
+        </HBox>
+        <Label fx:id="lblMargen" text="" styleClass="hint" wrapText="true"/>
+
+        <Region VBox.vgrow="ALWAYS"/>
+
+        <HBox spacing="10" alignment="CENTER_LEFT">
+            <Button fx:id="btnEliminar" text="Eliminar" onAction="#eliminar" styleClass="btn, btn-ghost-danger"
+                    graphicTextGap="4">
+                <graphic><SVGPath styleClass="icono, icono-sm"><content><Iconos fx:constant="PAPELERA"/></content></SVGPath></graphic>
+            </Button>
+            <Region HBox.hgrow="ALWAYS"/>
+            <Button fx:id="btnGuardar" text="Registrar producto" onAction="#guardar" styleClass="btn, btn-primary"/>
+        </HBox>
+    </VBox>
+</HBox>

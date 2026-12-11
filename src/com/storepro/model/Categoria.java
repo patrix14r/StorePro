@@ -4,6 +4,8 @@ public class Categoria {
     private int idCategoria;
     private String nombre;
     private String descripcion;
+    /** Productos asociados (solo informativo; lo llena el listado). */
+    private int cantidadProductos;
 
     public Categoria() {
     }
@@ -36,5 +38,18 @@ public class Categoria {
 
     public void setDescripcion(String descripcion) {
         this.descripcion = descripcion;
+    }
+
+    public int getCantidadProductos() {
+        return cantidadProductos;
+    }
+
+    public void setCantidadProductos(int cantidadProductos) {
+        this.cantidadProductos = cantidadProductos;
+    }
+
+    @Override
+    public String toString() {
+        return nombre;
     }
 }

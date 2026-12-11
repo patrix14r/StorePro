@@ -62,6 +62,14 @@
                         maxWidth="Infinity">
                     <graphic><StackPane styleClass="icono-caja"><SVGPath styleClass="icono"><content><Iconos fx:constant="COMPRAS"/></content></SVGPath></StackPane></graphic>
                 </Button>
+                <Button fx:id="btnProveedores" text="Proveedores" onAction="#irProveedores" styleClass="nav-button"
+                        maxWidth="Infinity">
+                    <graphic><StackPane styleClass="icono-caja"><SVGPath styleClass="icono"><content><Iconos fx:constant="PROVEEDORES"/></content></SVGPath></StackPane></graphic>
+                </Button>
+                <Button fx:id="btnClientes" text="Clientes" onAction="#irClientes" styleClass="nav-button"
+                        maxWidth="Infinity">
+                    <graphic><StackPane styleClass="icono-caja"><SVGPath styleClass="icono"><content><Iconos fx:constant="CLIENTE"/></content></SVGPath></StackPane></graphic>
+                </Button>
                 <Button fx:id="btnMantenimiento" text="Mantenimiento" onAction="#irMantenimiento"
                         styleClass="nav-button" maxWidth="Infinity">
                     <graphic><StackPane styleClass="icono-caja"><SVGPath styleClass="icono"><content><Iconos fx:constant="MANTENIMIENTO"/></content></SVGPath></StackPane></graphic>

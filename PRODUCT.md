@@ -37,7 +37,7 @@ Es un POS pensado para la bodega peruana: soles (`S/`), DNI de 8 dígitos y RUC 
 
 ## Capabilities and Constraints
 
-- Módulos: Panel principal (métricas y productos por reponer), Inventario, Caja, Compras, Mantenimiento (edición e historial con anulación) y Empleados. Los tres últimos son solo para Administrador.
+- Módulos: Panel principal (métricas y productos por reponer), Inventario, Caja, Compras, Proveedores (CRUD y catálogo con precio referencial), Clientes (CRUD con DNI o RUC), Mantenimiento (productos, categorías e historial con anulación) y Empleados. El Cajero solo accede a Inventario y Caja; el resto es para Administrador.
 - Las reglas de negocio estrictas están en `CLAUDE.md` y no se rompen: cantidades y precios > 0, stock >= 0, una venta nunca supera el stock, Administrador principal (`id = 1`) protegido y contraseñas con PBKDF2.
 - Toda la interfaz, los identificadores y los mensajes están en **español**.
 - Stack fijo: Java 25, JavaFX 26 y MySQL 8 vía JDBC, sin Maven ni Gradle.

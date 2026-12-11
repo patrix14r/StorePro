@@ -164,8 +164,8 @@
     -fx-background-color: -sp-sidebar;
     -fx-border-color: transparent -sp-border transparent transparent;
     -fx-border-width: 0 1 0 0;
-    -fx-padding: 20 14 14 14;
-    -fx-spacing: 14;
+    -fx-padding: 18 14 12 14;
+    -fx-spacing: 10;
 }
 
 .brand {
@@ -236,7 +236,7 @@
     -fx-text-fill: -sp-text-3;
     -fx-font-size: 11px;
     -fx-font-weight: bold;
-    -fx-padding: 14 10 4 10;
+    -fx-padding: 10 10 4 10;
 }
 
 .nav-button {
@@ -330,14 +330,25 @@
     -fx-border-radius: 7;
 }
 
+/* Secciones de una vista (Mantenimiento, Proveedores): el mismo control segmentado,
+   a tamaño de contenido. El peso del texto no cambia al marcar, para que nada salte. */
+.secciones .segmento {
+    -fx-font-size: 13px;
+    -fx-padding: 6 16;
+}
+
+.secciones .segmento:selected {
+    -fx-font-weight: normal;
+}
+
 /* Tarjeta de perfil */
 .perfil {
     -fx-background-color: -sp-surface-2;
     -fx-background-radius: 12;
     -fx-border-color: -sp-border;
     -fx-border-radius: 12;
-    -fx-padding: 12;
-    -fx-spacing: 10;
+    -fx-padding: 10 12;
+    -fx-spacing: 8;
 }
 
 .avatar {

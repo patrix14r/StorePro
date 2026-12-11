@@ -14,7 +14,9 @@ Sistema de **punto de venta (POS) de escritorio** para bodegas y minimarkets, de
 | **Inventario** | Catálogo con búsqueda en tiempo real y resaltado de stock bajo o agotado. |
 | **Caja** | Carrito de venta, búsqueda o registro de clientes por DNI, validación de stock acumulado y cobro transaccional. |
 | **Compras** | Órdenes a proveedor, consulta de **qué proveedores venden cada producto** con su precio referencial, y alta rápida de proveedores. |
-| **Mantenimiento** | Edición de productos con autocompletado por ID e historial de ventas con anulación (devuelve el stock). |
+| **Proveedores** | CRUD de proveedores (RUC de 11 dígitos), su catálogo de productos con precio referencial y la consulta inversa «¿quién vende este producto?». |
+| **Clientes** | CRUD de clientes con DNI (8) o RUC (11); «Público General» protegido y clientes con ventas no eliminables. |
+| **Mantenimiento** | Productos (alta, edición y baja con confirmación), categorías (crear, renombrar y eliminar sin duplicados) e historial de ventas con anulación (devuelve el stock). |
 | **Empleados** | CRUD de usuarios con protección de cuentas críticas. |
 
 ### Seguridad y robustez
@@ -166,4 +168,6 @@ Cliente genérico: **Público General** (se usa cuando no se ingresa DNI). Ejemp
 - Una venta no puede superar el stock disponible, contando lo que ya está en el carrito.
 - En Compras, el producto debe existir en la BD antes de agregarse. Cada compra actualiza el precio referencial del proveedor.
 - Anular una venta devuelve el stock en la misma transacción.
-- DNI: 8 dígitos · RUC: 11 dígitos · Teléfono: 9 dígitos (opcional).
+- DNI: 8 dígitos · RUC: 11 dígitos · Teléfono: 9 dígitos (opcional). Un cliente puede tener DNI o RUC.
+- Categorías únicas sin distinguir mayúsculas, tildes ni espacios; una categoría con productos no se elimina.
+- Productos, clientes y proveedores con historial (ventas o compras) no se eliminan. «Público General» no se modifica ni se elimina (también lo impiden triggers en MySQL).

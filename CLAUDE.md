@@ -23,7 +23,9 @@ controller  →  service  →  dao  →  MySQL
 | `util` | `AlertaUtil` (diálogos), `ValidadorUI` (TextFormatters), `Validacion` (regex puras), `SesionUsuario`, `PasswordUtil`, `VistaUtil` (carga de FXML/CSS), `Configuracion`, `Formato`. | — |
 
 - `service/Datos` traduce `SQLException` a `NegocioException` (duplicados, FK, CHECK, SIGNAL, conexión). Úsalo siempre: `Datos.ejecutar("contexto", () -> dao.metodo())`.
-- `controller/TablaUtil` centraliza las columnas de producto, el pipeline Filtered/Sorted y el resaltado de stock bajo.
+- `controller/TablaUtil` centraliza las columnas de producto, el pipeline Filtered/Sorted, el resaltado de stock bajo, el combo de productos y las pestañas de sección (`secciones`).
+- `dao/Consultas` agrupa utilidades JDBC repetidas (conteos, `existe`, texto opcional → `NULL`, ID generado).
+- Vistas con secciones: `mantenimiento.fxml` incluye `mant-productos`, `mant-categorias` y `mant-historial` con `fx:include` (cada una con su controller); `MantenimientoController` solo alterna pestañas y sincroniza secciones con callbacks (`setAlCambiar`).
 
 ## Reglas de negocio estrictas (NO romper)
 1. Cantidad, precio de venta y precio de costo **> 0**. El stock **>= 0**. Se valida en 3 niveles: `TextFormatter` (UI), Service y `CHECK`/SP en MySQL.
@@ -32,8 +34,10 @@ controller  →  service  →  dao  →  MySQL
 4. Roles: `Administrador` (todo) y `Cajero` (solo Inventario y Caja). Los botones se ocultan en `MenuController` y cada servicio sensible llama a `SesionUsuario.requerirAdmin()`.
 5. En Compras, el producto debe existir en la BD (`CompraService.validarItem`). Cada compra hace upsert en `proveedor_producto.precio_referencial`.
 6. Anular una venta devuelve el stock en la misma transacción.
-7. Formatos: DNI 8 dígitos, RUC 11, teléfono 9 (opcional → `NULL`). Cliente `id = 1` = "Público General".
+7. Formatos: DNI 8 dígitos, RUC 11, teléfono 9 (opcional → `NULL`). El cliente se identifica por `clientes.documento` (DNI **o** RUC). Cliente `id = 1` = "Público General": no se modifica ni se elimina (UI, `ClienteService` y triggers `trg_clientes_proteger_*`).
 8. Contraseñas: siempre `PasswordUtil.hash()` (PBKDF2). Nunca compararlas en SQL ni guardarlas en `SesionUsuario`.
+9. Categorías: nombre único sin distinguir mayúsculas, tildes ni espacios (`Validacion.normalizarEspacios` + colación `utf8mb4_unicode_ci`). No se elimina una categoría con productos (`CategoriaService` y FK `ON DELETE RESTRICT`).
+10. No se eliminan productos, proveedores ni clientes con historial (ventas o compras): el servicio lo verifica con un conteo y la FK lo vuelve a impedir. Código de producto: 3 a 20 letras, dígitos o guiones.
 
 ## Convenciones
 - Identificadores y mensajes en **español**. Dinero en `double` redondeado con `Validacion.redondear` y mostrado con `Formato.moneda` (`S/ 1,234.50`).
@@ -46,7 +50,7 @@ controller  →  service  →  dao  →  MySQL
 
 ## Base de datos
 - Script maestro único y reproducible: `database/storepro.sql` (recrea tablas, SPs, vista y datos de prueba). Cualquier cambio de esquema se hace ahí.
-- SPs con contrato fijo usados por Java: `sp_actualizar_producto(id, nombre, precio, stock)` y `sp_agregar_stock(id, cantidad)`.
+- SPs con contrato fijo usados por Java: `sp_actualizar_producto(id, nombre, precio, stock)` y `sp_agregar_stock(id, cantidad)`. La edición completa de un producto llama al SP y actualiza código, costo y categoría en la **misma transacción** (`ProductoDAO.actualizarProducto`).
 - Usuarios de prueba: `admin/admin123` (Administrador), `frank/venta123` (Cajero).
 
 ## Compilación rápida sin IDE (verificación)

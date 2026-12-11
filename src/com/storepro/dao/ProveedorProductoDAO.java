@@ -29,9 +29,22 @@ public class ProveedorProductoDAO {
         return consultar(SELECT_BASE + "WHERE pp.id_proveedor = ? ORDER BY p.nombre", idProveedor);
     }
 
+    /** Asigna un producto al catálogo del proveedor o actualiza su precio referencial. */
+    public void guardar(int idProveedor, int idProducto, double precio) throws SQLException {
+        try (Connection con = Conexion.conectar()) {
+            registrarOActualizar(con, idProveedor, idProducto, precio);
+        }
+    }
+
+    /** Quita un producto del catálogo del proveedor (no afecta compras ya registradas). */
+    public boolean eliminar(int idProveedor, int idProducto) throws SQLException {
+        return Consultas.actualizar("DELETE FROM proveedor_producto WHERE id_proveedor = ? AND id_producto = ?",
+                idProveedor, idProducto) > 0;
+    }
+
     /**
-     * Inserta o actualiza el precio referencial usando la conexión de una transacción
-     * en curso (no la cierra ni hace commit).
+     * Inserta o actualiza el precio referencial usando la conexión recibida (puede ser
+     * la de una transacción en curso: no la cierra ni hace commit).
      */
     void registrarOActualizar(Connection con, int idProveedor, int idProducto, double precio) throws SQLException {
         String sql = "INSERT INTO proveedor_producto (id_proveedor, id_producto, precio_referencial) "

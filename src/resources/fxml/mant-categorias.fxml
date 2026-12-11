@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import com.storepro.controller.Iconos?>
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.TableColumn?>
+<?import javafx.scene.control.TableView?>
+<?import javafx.scene.control.TextField?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.Region?>
+<?import javafx.scene.layout.VBox?>
+<?import javafx.scene.shape.SVGPath?>
+
+<HBox xmlns="http://javafx.com/javafx" xmlns:fx="http://javafx.com/fxml"
+      fx:controller="com.storepro.controller.CategoriasController" spacing="18">
+
+    <!-- ═══ Lista ═══ -->
+    <VBox styleClass="card" spacing="12" HBox.hgrow="ALWAYS">
+        <HBox alignment="CENTER_LEFT" spacing="10">
+            <Label text="Categorías" styleClass="card-title"/>
+            <Label fx:id="lblConteo" text="" styleClass="hint"/>
+            <Region HBox.hgrow="ALWAYS"/>
+            <Button text="Nueva categoría" onAction="#nueva" styleClass="btn, btn-secondary" graphicTextGap="4">
+                <graphic><SVGPath styleClass="icono, icono-sm"><content><Iconos fx:constant="MAS"/></content></SVGPath></graphic>
+            </Button>
+        </HBox>
+        <TableView fx:id="tablaCategorias" VBox.vgrow="ALWAYS">
+            <columnResizePolicy><TableView fx:constant="CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN"/></columnResizePolicy>
+            <placeholder><Label text="Aún no hay categorías. Cree la primera con «Nueva categoría»." styleClass="hint"/></placeholder>
+            <columns>
+                <TableColumn fx:id="colNombre" text="Nombre" prefWidth="200"/>
+                <TableColumn fx:id="colDescripcion" text="Descripción" prefWidth="320"/>
+                <TableColumn fx:id="colProductos" text="Productos" prefWidth="100"/>
+            </columns>
+        </TableView>
+        <Label text="Los cambios se reflejan al instante en los filtros de Inventario y en el formulario de Productos."
+               styleClass="hint" wrapText="true"/>
+    </VBox>
+
+    <!-- ═══ Formulario ═══ -->
+    <VBox styleClass="card" spacing="12" prefWidth="380" minWidth="360" maxWidth="400">
+        <Label fx:id="lblModo" text="Nueva categoría" styleClass="card-title"/>
+
+        <VBox spacing="6">
+            <Label text="Nombre" styleClass="field-label"/>
+            <TextField fx:id="txtNombre" promptText="Ej.: Panadería"/>
+            <Label fx:id="lblNombreEstado" text="" styleClass="hint" wrapText="true"/>
+        </VBox>
+        <VBox spacing="6">
+            <Label text="Descripción (opcional)" styleClass="field-label"/>
+            <TextField fx:id="txtDescripcion" promptText="Ej.: Pan, kekes y pasteles"/>
+        </VBox>
+
+        <Label fx:id="lblProteccion" text="" styleClass="hint-warn" wrapText="true"/>
+
+        <Region VBox.vgrow="ALWAYS"/>
+
+        <HBox spacing="10" alignment="CENTER_LEFT">
+            <Button fx:id="btnEliminar" text="Eliminar" onAction="#eliminar" styleClass="btn, btn-ghost-danger"
+                    graphicTextGap="4">
+                <graphic><SVGPath styleClass="icono, icono-sm"><content><Iconos fx:constant="PAPELERA"/></content></SVGPath></graphic>
+            </Button>
+            <Region HBox.hgrow="ALWAYS"/>
+            <Button fx:id="btnGuardar" text="Crear categoría" onAction="#guardar" styleClass="btn, btn-primary"/>
+        </HBox>
+    </VBox>
+</HBox>

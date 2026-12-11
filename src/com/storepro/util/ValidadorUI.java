@@ -21,6 +21,7 @@ public final class ValidadorUI {
     private static final Pattern DNI_PARCIAL = Pattern.compile("\\d{0,8}");
     private static final Pattern RUC_PARCIAL = Pattern.compile("\\d{0,11}");
     private static final Pattern TELEFONO_PARCIAL = Pattern.compile("\\d{0,9}");
+    private static final Pattern CODIGO_PARCIAL = Pattern.compile("[0-9A-Za-z-]{0,20}");
 
     private ValidadorUI() {
     }
@@ -59,6 +60,23 @@ public final class ValidadorUI {
     /** Teléfono: hasta 9 dígitos (se exige exactamente 9 al validar). */
     public static TextFormatter<String> telefono() {
         return formatter(TELEFONO_PARCIAL);
+    }
+
+    /** Documento de cliente: hasta 11 dígitos (se exige DNI de 8 o RUC de 11 al validar). */
+    public static TextFormatter<String> documento() {
+        return formatter(RUC_PARCIAL);
+    }
+
+    /** Código de producto: letras, dígitos o guiones, hasta 20 caracteres. */
+    public static TextFormatter<String> codigoProducto() {
+        return formatter(CODIGO_PARCIAL);
+    }
+
+    /** Texto libre con longitud máxima (igual a la de la columna en MySQL). */
+    public static TextFormatter<String> longitudMaxima(int maximo) {
+        UnaryOperator<TextFormatter.Change> filtro = change ->
+                change.getControlNewText().length() <= maximo ? change : null;
+        return new TextFormatter<>(filtro);
     }
 
     // ─── Lectores tipados ───────────────────────────────────────

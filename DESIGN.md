@@ -241,7 +241,11 @@ Esquinas suaves y consistentes: 12 px en tarjetas, 10 px en tablas, la caja de t
 
 ## Components
 
-**Sidebar (inspirado en Workly).** Lleva la marca (logo índigo de 34 px con ícono lineal blanco), el buscador rápido sobre superficie hundida (Enter abre Inventario filtrado; ⌘K o Ctrl K lo enfoca; Esc lo limpia) y la navegación en dos secciones (General y Administración, la segunda oculta para el Cajero). El ítem activo tiene lavado índigo, borde índigo fino, texto e ícono índigo y peso 700. Abajo están el selector de tema y la tarjeta de perfil. Los íconos van dentro de una caja fija de 20 px para que los textos queden alineados.
+**Sidebar (inspirado en Workly).** Lleva la marca (logo índigo de 34 px con ícono lineal blanco), el buscador rápido sobre superficie hundida (Enter abre Inventario filtrado; ⌘K o Ctrl K lo enfoca; Esc lo limpia) y la navegación en dos secciones (General: Panel, Inventario, Caja; Administración: Compras, Proveedores, Clientes, Mantenimiento, Empleados, oculta para el Cajero). Con ocho ítems el sidebar entra completo en la ventana mínima (720 px de alto): no se agregan más ítems sin compactar o agrupar. El ítem activo tiene lavado índigo, borde índigo fino, texto e ícono índigo y peso 700. Abajo están el selector de tema y la tarjeta de perfil. Los íconos van dentro de una caja fija de 20 px para que los textos queden alineados.
+
+**Secciones de una vista.** Cuando una vista agrupa varias tareas (Mantenimiento: Productos, Categorías, Historial de ventas; Proveedores: catálogo y consulta por producto) se usa el mismo control segmentado del selector de tema con la clase `secciones`: tamaño de contenido, 13 px, y el segmento activo sube a la superficie sin cambiar el peso del texto.
+
+**Formularios CRUD.** Lista a la izquierda (tarjeta flexible con buscador y conteo) y formulario a la derecha (360 a 400 px). En la cabecera de la lista, "Nuevo …" en botón secundario con ícono `MAS`; al pie del formulario, "Eliminar" fantasma-peligro a la izquierda (solo en modo edición) y la acción principal en primario a la derecha ("Registrar …" o "Guardar cambios"). Las reglas que bloquean una acción (registro protegido, con productos o con historial) se explican con `hint-warn` y deshabilitan el botón; las pistas de formato en vivo usan `hint` / `hint-error`.
 
 **Selector de tema.** Control segmentado Claro/Oscuro con íconos de sol y luna. El segmento activo sube a la superficie con una sombra mínima. Siempre hay uno marcado y el cambio aplica a todas las ventanas abiertas, incluidos diálogos y popups.
 

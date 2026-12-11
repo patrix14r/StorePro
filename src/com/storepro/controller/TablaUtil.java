@@ -6,14 +6,19 @@ import com.storepro.util.Formato;
 import javafx.collections.ObservableList;
 import javafx.collections.transformation.FilteredList;
 import javafx.collections.transformation.SortedList;
+import javafx.scene.Node;
+import javafx.scene.control.ComboBox;
 import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableRow;
 import javafx.scene.control.TableView;
+import javafx.scene.control.ToggleButton;
+import javafx.scene.control.ToggleGroup;
 import javafx.scene.control.cell.PropertyValueFactory;
+import javafx.util.StringConverter;
 
 /**
  * Configuración compartida de tablas de productos (antes duplicada en Inventario,
- * Caja, Compras y Mantenimiento).
+ * Caja, Compras y Mantenimiento), combos de productos y pestañas de sección.
  */
 final class TablaUtil {
 
@@ -36,6 +41,44 @@ final class TablaUtil {
             precio.setCellFactory(Formato.celdaMoneda());
         }
         if (stock != null) stock.setCellValueFactory(new PropertyValueFactory<>("stock"));
+    }
+
+    /** Muestra cada producto del combo como "Nombre · Código" (el modelo no define toString). */
+    static void comboProductos(ComboBox<Producto> combo) {
+        combo.setConverter(new StringConverter<>() {
+            @Override
+            public String toString(Producto p) {
+                return p == null ? "" : p.getNombre() + " · " + p.getCodigoBarras();
+            }
+
+            @Override
+            public Producto fromString(String texto) {
+                return null;
+            }
+        });
+    }
+
+    /**
+     * Grupo de pestañas que siempre tiene una marcada: volver a pulsar la activa no la desmarca.
+     * Cada ToggleButton lleva en {@code userData} el nodo de su sección; solo la marcada se muestra.
+     */
+    static void secciones(ToggleButton... pestanas) {
+        ToggleGroup grupo = new ToggleGroup();
+        for (ToggleButton t : pestanas) {
+            t.setToggleGroup(grupo);
+        }
+        grupo.selectedToggleProperty().addListener((o, anterior, nueva) -> {
+            if (nueva == null) {
+                grupo.selectToggle(anterior);
+                return;
+            }
+            for (ToggleButton t : pestanas) {
+                Node seccion = (Node) t.getUserData();
+                seccion.setVisible(t == nueva);
+                seccion.setManaged(t == nueva);
+            }
+        });
+        grupo.selectToggle(pestanas[0]);
     }
 
     /** Pipeline ObservableList → FilteredList → SortedList → TableView. */
