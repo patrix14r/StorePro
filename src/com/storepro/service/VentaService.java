@@ -2,6 +2,7 @@ package com.storepro.service;
 
 import com.storepro.dao.StockInsuficienteException;
 import com.storepro.dao.VentaDAO;
+import com.storepro.model.Comprobante;
 import com.storepro.model.DetalleVenta;
 import com.storepro.model.FiltroVentas;
 import com.storepro.model.Producto;
@@ -16,6 +17,7 @@ import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 public class VentaService {
@@ -52,6 +54,39 @@ public class VentaService {
             total += d.getSubtotal();
         }
         return Validacion.redondear(total);
+    }
+
+    /** Tope del efectivo recibido: evita vueltos absurdos por un error de tipeo. */
+    public static final double MAX_EFECTIVO = 100_000;
+
+    /**
+     * Vuelto a entregar. El efectivo recibido debe cubrir el total; si no se indica
+     * ({@code null}), se asume el monto exacto y el vuelto es 0.
+     *
+     * @return vuelto redondeado a céntimos
+     */
+    public static double calcularVuelto(double total, Double efectivoRecibido) {
+        if (total <= 0) {
+            throw new NegocioException("El total de la venta debe ser mayor que 0.");
+        }
+        if (efectivoRecibido == null) {
+            return 0;
+        }
+        double recibido = Validacion.redondear(efectivoRecibido);
+        if (recibido <= 0) {
+            throw new NegocioException("El efectivo recibido debe ser mayor que 0.");
+        }
+        if (recibido > MAX_EFECTIVO) {
+            throw new NegocioException("Revise el efectivo recibido: no puede superar "
+                    + soles(MAX_EFECTIVO) + ".");
+        }
+        double totalRedondeado = Validacion.redondear(total);
+        if (recibido < totalRedondeado) {
+            throw new NegocioException("El efectivo recibido (" + soles(recibido)
+                    + ") no alcanza para el total (" + soles(totalRedondeado) + "). Faltan "
+                    + soles(Validacion.redondear(totalRedondeado - recibido)) + ".");
+        }
+        return Validacion.redondear(recibido - totalRedondeado);
     }
 
     /**
@@ -110,6 +145,43 @@ public class VentaService {
                 f.rango().inicio(), f.rango().fin(), f.texto(), f.estado(), LIMITE_HISTORIAL));
     }
 
+    /** Tope de filas al exportar el historial a CSV (el rango ya está limitado a un año). */
+    public static final int LIMITE_EXPORTACION = 50_000;
+
+    /**
+     * Ventas del filtro actual para exportarlas a CSV (solo Administrador). Usa los mismos
+     * filtros y validaciones que {@link #buscarVentas} pero sin el tope de la pantalla.
+     */
+    public List<Venta> exportarVentas(FiltroVentas filtro) {
+        SesionUsuario.requerirAdmin();
+        FiltroVentas f = validarFiltro(filtro, LocalDate.now());
+        return Datos.ejecutar("Error al exportar el historial de ventas", () -> dao.buscarVentas(
+                f.rango().inicio(), f.rango().fin(), f.texto(), f.estado(), LIMITE_EXPORTACION));
+    }
+
+    /**
+     * Datos para imprimir o guardar la boleta de una venta. El Administrador puede
+     * reimprimir cualquier venta; el Cajero, solo las que él mismo registró (por ejemplo,
+     * la que acaba de cobrar). Las ventas anuladas se pueden reimprimir y la boleta lo indica.
+     */
+    public Comprobante comprobante(int idVenta) {
+        Usuario usuario = SesionUsuario.requerir();
+        Venta venta = Datos.ejecutar("No se pudo preparar la boleta", () -> dao.buscarPorId(idVenta))
+                .orElseThrow(() -> new NegocioException("La venta N° " + idVenta + " no existe."));
+        validarAccesoComprobante(usuario, venta);
+        List<DetalleVenta> items = Datos.ejecutar("No se pudo preparar la boleta",
+                () -> dao.listarDetalle(idVenta));
+        return new Comprobante(venta, items, null, null);
+    }
+
+    /** Regla de acceso a la boleta, separada para poder probarla sin base de datos. */
+    static void validarAccesoComprobante(Usuario usuario, Venta venta) {
+        if (!usuario.esAdmin() && venta.getIdUsuario() != usuario.getIdUsuario()) {
+            throw new NegocioException("Solo puede imprimir la boleta de las ventas que usted registró. "
+                    + "Pida al administrador que la reimprima desde Reportes.");
+        }
+    }
+
     /** Últimas ventas registradas (Panel principal, solo Administrador). */
     public List<Venta> ultimasVentas(int cantidad) {
         SesionUsuario.requerirAdmin();
@@ -163,6 +235,11 @@ public class VentaService {
             throw new NegocioException("El texto de búsqueda es demasiado largo.");
         }
         return new FiltroVentas(r, texto, filtro.estado());
+    }
+
+    /** Monto en el formato de la app ({@code S/ 1,234.50}) sin depender de clases de JavaFX. */
+    private static String soles(double monto) {
+        return String.format(Locale.US, "S/ %,.2f", monto);
     }
 
     private int cantidadEnCarrito(List<DetalleVenta> carrito, int idProducto) {

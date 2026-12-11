@@ -1,5 +1,6 @@
 package com.storepro.util;
 
+import javafx.application.HostServices;
 import javafx.fxml.FXMLLoader;
 import javafx.scene.Parent;
 import javafx.scene.Scene;
@@ -8,6 +9,7 @@ import javafx.stage.Stage;
 
 import java.io.IOException;
 import java.net.URL;
+import java.nio.file.Path;
 
 /**
  * Carga centralizada de vistas FXML y hojas de estilo.
@@ -20,7 +22,28 @@ public final class VistaUtil {
 
     private static final String CSS = "storepro.css";
 
+    /** Servicios del sistema (navegador, visor de archivos); los registra {@code App} al iniciar. */
+    private static HostServices servicios;
+
     private VistaUtil() {
+    }
+
+    public static void setServicios(HostServices hostServices) {
+        servicios = hostServices;
+    }
+
+    /**
+     * Abre un archivo con la aplicación predeterminada del sistema (por ejemplo, un
+     * comprobante HTML en el navegador para verlo o imprimirlo).
+     *
+     * @return {@code false} si no se pudo abrir
+     */
+    public static boolean abrirDocumento(Path archivo) {
+        if (servicios == null || archivo == null) {
+            return false;
+        }
+        servicios.showDocument(archivo.toAbsolutePath().toUri().toString());
+        return true;
     }
 
     public static URL recurso(String carpeta, String archivo) {

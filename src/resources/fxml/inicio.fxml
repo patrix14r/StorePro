@@ -13,7 +13,8 @@
 
 <!-- maxHeight: en pantalla completa el panel crece hasta un tope y conserva sus proporciones. -->
 <HBox xmlns="http://javafx.com/javafx" xmlns:fx="http://javafx.com/fxml"
-      fx:controller="com.storepro.controller.InicioController" spacing="20" maxHeight="880">
+      fx:controller="com.storepro.controller.InicioController" styleClass="panel-inicio" spacing="20"
+      maxHeight="880">
 
     <!-- ═══ Columna principal ═══ -->
     <VBox fx:id="columnaPrincipal" spacing="20" HBox.hgrow="ALWAYS" minWidth="0">
@@ -57,7 +58,7 @@
             <HBox alignment="CENTER_LEFT" spacing="12">
                 <VBox spacing="1" minWidth="0" HBox.hgrow="ALWAYS">
                     <Label text="Rendimiento" styleClass="card-title"/>
-                    <Label fx:id="lblRangoPeriodo" text="" styleClass="hint"/>
+                    <Label fx:id="lblRangoPeriodo" text="" styleClass="hint, subtitulo-tarjeta"/>
                 </VBox>
                 <HBox styleClass="segmentado, secciones" minWidth="-Infinity">
                     <ToggleButton fx:id="tgl7Dias" text="7 días" styleClass="segmento"/>
@@ -128,7 +129,7 @@
                 <HBox alignment="CENTER_LEFT" spacing="8">
                     <Label text="Más vendidos" styleClass="card-title"/>
                     <Region HBox.hgrow="ALWAYS"/>
-                    <Label fx:id="lblTopPeriodo" text="" styleClass="hint"/>
+                    <Label fx:id="lblTopPeriodo" text="" styleClass="hint, subtitulo-tarjeta"/>
                 </HBox>
                 <VBox fx:id="listaTop" VBox.vgrow="ALWAYS"/>
             </VBox>

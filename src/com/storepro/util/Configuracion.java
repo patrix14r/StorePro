@@ -1,5 +1,7 @@
 package com.storepro.util;
 
+import com.storepro.model.DatosNegocio;
+
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.Reader;
@@ -26,6 +28,14 @@ public final class Configuracion {
     public static final String DB_PASSWORD = "db.password";
     public static final String RECOVERY_PIN = "app.recovery.pin";
     public static final String STOCK_MINIMO = "app.stock.minimo";
+    public static final String NEGOCIO_NOMBRE = "negocio.nombre";
+    public static final String NEGOCIO_RUC = "negocio.ruc";
+    public static final String NEGOCIO_DIRECCION = "negocio.direccion";
+    public static final String NEGOCIO_TELEFONO = "negocio.telefono";
+    public static final String NEGOCIO_TITULO = "negocio.comprobante.titulo";
+    public static final String NEGOCIO_PIE = "negocio.comprobante.pie";
+    /** Separador de columnas del CSV: {@code auto} (según la región del equipo), {@code ;} o {@code ,}. */
+    public static final String CSV_SEPARADOR = "csv.separador";
 
     private static final String ARCHIVO = "config.properties";
     private static final Properties PROPS = cargar();
@@ -41,6 +51,10 @@ public final class Configuracion {
         defaults.setProperty(DB_PASSWORD, "");
         defaults.setProperty(RECOVERY_PIN, "");
         defaults.setProperty(STOCK_MINIMO, "10");
+        defaults.setProperty(NEGOCIO_NOMBRE, "StorePro POS");
+        defaults.setProperty(NEGOCIO_TITULO, "TICKET DE VENTA");
+        defaults.setProperty(NEGOCIO_PIE, "Gracias por su compra");
+        defaults.setProperty(CSV_SEPARADOR, "auto");
 
         Properties props = new Properties(defaults);
         Path local = Path.of(ARCHIVO);
@@ -79,5 +93,11 @@ public final class Configuracion {
         } catch (NumberFormatException e) {
             return porDefecto;
         }
+    }
+
+    /** Datos del negocio para el encabezado y el pie de la boleta. */
+    public static DatosNegocio negocio() {
+        return new DatosNegocio(get(NEGOCIO_NOMBRE), get(NEGOCIO_RUC), get(NEGOCIO_DIRECCION),
+                get(NEGOCIO_TELEFONO), get(NEGOCIO_TITULO), get(NEGOCIO_PIE));
     }
 }

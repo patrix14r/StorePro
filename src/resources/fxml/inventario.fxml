@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 
+<?import com.storepro.controller.Iconos?>
+<?import javafx.scene.control.Button?>
 <?import javafx.scene.control.Label?>
 <?import javafx.scene.control.TableColumn?>
 <?import javafx.scene.control.TableView?>
@@ -10,6 +12,7 @@
 <?import javafx.scene.layout.HBox?>
 <?import javafx.scene.layout.Region?>
 <?import javafx.scene.layout.VBox?>
+<?import javafx.scene.shape.SVGPath?>
 
 <VBox xmlns="http://javafx.com/javafx" xmlns:fx="http://javafx.com/fxml"
       fx:controller="com.storepro.controller.InventarioController" styleClass="card" spacing="14">
@@ -26,6 +29,10 @@
             <tooltip><Tooltip text="Mostrar solo productos agotados"/></tooltip>
         </ToggleButton>
         <Label fx:id="lblConteo" text="" styleClass="hint" minWidth="-Infinity"/>
+        <Button text="Exportar CSV" onAction="#exportarCsv" styleClass="btn, btn-secondary" minWidth="-Infinity">
+            <graphic><SVGPath styleClass="icono, icono-sm"><content><Iconos fx:constant="DESCARGAR"/></content></SVGPath></graphic>
+            <tooltip><Tooltip text="Exporta a Excel los productos que se ven con los filtros actuales"/></tooltip>
+        </Button>
     </HBox>
 
     <!-- Filtro rápido por categoría: "Todas" + cada categoría de la BD (lo llena el controlador). -->

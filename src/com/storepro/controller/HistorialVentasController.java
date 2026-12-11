@@ -1,5 +1,6 @@
 package com.storepro.controller;
 
+import com.storepro.model.Comprobante;
 import com.storepro.model.DetalleVenta;
 import com.storepro.model.EstadoVenta;
 import com.storepro.model.FiltroVentas;
@@ -8,7 +9,9 @@ import com.storepro.model.Venta;
 import com.storepro.service.NegocioException;
 import com.storepro.service.VentaService;
 import com.storepro.util.AlertaUtil;
+import com.storepro.util.CsvUtil;
 import com.storepro.util.Formato;
+import com.storepro.util.TicketUtil;
 import com.storepro.util.ValidadorUI;
 import javafx.animation.PauseTransition;
 import javafx.beans.property.ReadOnlyObjectWrapper;
@@ -28,22 +31,31 @@ import javafx.scene.control.ToggleGroup;
 import javafx.scene.control.Tooltip;
 import javafx.scene.control.cell.PropertyValueFactory;
 import javafx.scene.layout.VBox;
+import javafx.stage.Window;
 import javafx.util.Duration;
 import javafx.util.StringConverter;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
+import java.util.Optional;
 
 /**
  * Reportes › Historial de ventas: filtros combinables (rango de fechas, cliente o
  * documento y estado), detalle de la venta seleccionada y anulación con devolución
  * de stock. Todo el filtrado ocurre en MySQL a través de {@link VentaService}.
+ * También reimprime la boleta de la venta seleccionada y exporta a CSV las ventas
+ * del filtro actual.
  */
 public class HistorialVentasController implements Refrescable {
 
     static final DateTimeFormatter FECHA = DateTimeFormatter.ofPattern("dd/MM/yyyy");
+    /** Formato de fecha y hora con el que {@code VentaDAO} entrega las ventas. */
+    private static final DateTimeFormatter FECHA_HORA = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
     private static final int DIAS_POR_DEFECTO = 30;
 
     @FXML private Label lblConteo;
@@ -250,11 +262,8 @@ public class HistorialVentasController implements Refrescable {
         }
         Venta seleccionada = tablaVentas.getSelectionModel().getSelectedItem();
         int idSeleccionada = seleccionada == null ? -1 : seleccionada.getIdVenta();
-        EstadoVenta estado = grupoEstado.getSelectedToggle() == null ? null
-                : (EstadoVenta) grupoEstado.getSelectedToggle().getUserData();
         try {
-            List<Venta> ventas = ventaService.buscarVentas(new FiltroVentas(
-                    new RangoFechas(dpDesde.getValue(), dpHasta.getValue()), txtBuscar.getText(), estado));
+            List<Venta> ventas = ventaService.buscarVentas(filtroActual());
             tablaVentas.setItems(FXCollections.observableArrayList(ventas));
             mostrarResumen(ventas);
             ventas.stream().filter(v -> v.getIdVenta() == idSeleccionada).findFirst()
@@ -262,6 +271,81 @@ public class HistorialVentasController implements Refrescable {
                             () -> tablaVentas.getSelectionModel().clearSelection());
         } catch (NegocioException | IllegalArgumentException e) {
             AlertaUtil.error("Historial de ventas", e.getMessage());
+        }
+    }
+
+    private FiltroVentas filtroActual() {
+        EstadoVenta estado = grupoEstado.getSelectedToggle() == null ? null
+                : (EstadoVenta) grupoEstado.getSelectedToggle().getUserData();
+        return new FiltroVentas(new RangoFechas(dpDesde.getValue(), dpHasta.getValue()), txtBuscar.getText(), estado);
+    }
+
+    /** Exporta a CSV todas las ventas del filtro actual (no solo las que caben en pantalla). */
+    @FXML
+    private void exportarCsv() {
+        if (dpDesde.getValue() == null || dpHasta.getValue() == null) {
+            AlertaUtil.advertencia("Exportar CSV", "Elija el rango de fechas (Desde y Hasta).");
+            return;
+        }
+        try {
+            List<Venta> ventas = ventaService.exportarVentas(filtroActual());
+            if (ventas.isEmpty()) {
+                AlertaUtil.advertencia("Exportar CSV", "No hay ventas con estos filtros para exportar.");
+                return;
+            }
+            List<List<?>> filas = new ArrayList<>();
+            filas.add(List.of("N° venta", "Fecha", "Cliente", "Documento", "Cajero", "Unidades",
+                    "Total (S/)", "Estado", "Anulada el", "Anulada por"));
+            for (Venta v : ventas) {
+                filas.add(Arrays.asList(v.getIdVenta(), leerFechaHora(v.getFecha()), v.getCliente(),
+                        new CsvUtil.Id(v.getDocumentoCliente()), v.getCajero(), v.getProductos(), v.getTotal(),
+                        v.getEstado().getValor(), leerFechaHora(v.getAnuladaEn()), v.getAnuladaPor()));
+            }
+            String nombre = "historial-ventas-" + dpDesde.getValue() + "_a_" + dpHasta.getValue() + ".csv";
+            CsvUtil.avisarGuardado(CsvUtil.guardar(ventana(), "Exportar historial de ventas", nombre, filas),
+                    ventas.size() + (ventas.size() == 1 ? " venta exportada." : " ventas exportadas."));
+        } catch (NegocioException | IllegalArgumentException e) {
+            AlertaUtil.error("Exportar CSV", e.getMessage());
+        }
+    }
+
+    @FXML
+    private void imprimirBoleta() {
+        comprobanteSeleccionado().ifPresent(c -> TicketUtil.imprimir(c, ventana()));
+    }
+
+    @FXML
+    private void guardarBoleta() {
+        comprobanteSeleccionado().ifPresent(c -> TicketUtil.guardar(c, ventana()));
+    }
+
+    private Optional<Comprobante> comprobanteSeleccionado() {
+        Venta sel = tablaVentas.getSelectionModel().getSelectedItem();
+        if (sel == null) {
+            AlertaUtil.advertencia("Sin selección", "Seleccione una venta del historial.");
+            return Optional.empty();
+        }
+        try {
+            return Optional.of(ventaService.comprobante(sel.getIdVenta()));
+        } catch (NegocioException e) {
+            AlertaUtil.error("Boleta", e.getMessage());
+            return Optional.empty();
+        }
+    }
+
+    private Window ventana() {
+        return tablaVentas.getScene() == null ? null : tablaVentas.getScene().getWindow();
+    }
+
+    /** "dd/MM/yyyy HH:mm" → fecha y hora para exportarla en ISO; si no se reconoce, el texto tal cual. */
+    private static Object leerFechaHora(String texto) {
+        if (texto == null || texto.isBlank()) {
+            return null;
+        }
+        try {
+            return LocalDateTime.parse(texto.trim(), FECHA_HORA);
+        } catch (DateTimeParseException e) {
+            return texto;
         }
     }
 

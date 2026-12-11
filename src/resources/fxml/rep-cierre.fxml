@@ -41,6 +41,9 @@
 
             <Region HBox.hgrow="ALWAYS"/>
             <Button text="Actualizar" onAction="#actualizar" styleClass="btn, btn-secondary" minWidth="-Infinity"/>
+            <Button text="Exportar CSV" onAction="#exportarCsv" styleClass="btn, btn-secondary" minWidth="-Infinity">
+                <graphic><SVGPath styleClass="icono, icono-sm"><content><Iconos fx:constant="DESCARGAR"/></content></SVGPath></graphic>
+            </Button>
         </HBox>
 
         <HBox alignment="CENTER_LEFT" spacing="10">

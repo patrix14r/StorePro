@@ -6,6 +6,7 @@ import com.storepro.service.CategoriaService;
 import com.storepro.service.NegocioException;
 import com.storepro.service.ProductoService;
 import com.storepro.util.AlertaUtil;
+import com.storepro.util.CsvUtil;
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
 import javafx.collections.transformation.FilteredList;
@@ -19,6 +20,8 @@ import javafx.scene.control.ToggleButton;
 import javafx.scene.control.ToggleGroup;
 import javafx.scene.layout.FlowPane;
 
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 
 /**
@@ -167,6 +170,36 @@ public class InventarioController implements Refrescable {
         boolean agotado = p.getStock() == 0;
         boolean bajo = p.getStock() > 0 && p.getStock() <= umbral;
         return (soloBajo && bajo) || (soloAgotado && agotado);
+    }
+
+    /**
+     * Exporta a CSV el catálogo tal como se ve (filtros y orden actuales). No incluye el
+     * precio de costo: Inventario también lo usa el Cajero.
+     */
+    @FXML
+    private void exportarCsv() {
+        List<Producto> visibles = List.copyOf(tablaProductos.getItems());
+        if (visibles.isEmpty()) {
+            AlertaUtil.advertencia("Exportar CSV", "No hay productos con los filtros actuales para exportar.");
+            return;
+        }
+        List<List<?>> filas = new ArrayList<>();
+        filas.add(List.of("Código", "Producto", "Categoría", "Precio venta (S/)", "Stock", "Estado"));
+        for (Producto p : visibles) {
+            filas.add(Arrays.asList(new CsvUtil.Id(p.getCodigoBarras()), p.getNombre(),
+                    p.getCategoria() == null || p.getCategoria().isBlank() ? "Sin categoría" : p.getCategoria(),
+                    p.getPrecioVenta(), p.getStock(), estadoStock(p)));
+        }
+        CsvUtil.avisarGuardado(CsvUtil.guardar(tablaProductos.getScene().getWindow(), "Exportar inventario",
+                CsvUtil.nombreConFecha("inventario"), filas),
+                visibles.size() + (visibles.size() == 1 ? " producto exportado." : " productos exportados."));
+    }
+
+    private String estadoStock(Producto p) {
+        if (p.getStock() == 0) {
+            return "Agotado";
+        }
+        return p.getStock() <= umbral ? "Stock bajo" : "Disponible";
     }
 
     private void actualizarConteo() {

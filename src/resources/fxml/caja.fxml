@@ -7,14 +7,20 @@
 <?import javafx.scene.control.TableColumn?>
 <?import javafx.scene.control.TableView?>
 <?import javafx.scene.control.TextField?>
+<?import javafx.scene.layout.ColumnConstraints?>
+<?import javafx.scene.layout.GridPane?>
 <?import javafx.scene.layout.HBox?>
 <?import javafx.scene.layout.Region?>
 <?import javafx.scene.layout.StackPane?>
 <?import javafx.scene.layout.VBox?>
 <?import javafx.scene.shape.SVGPath?>
 
-<HBox fx:id="raiz" xmlns="http://javafx.com/javafx" xmlns:fx="http://javafx.com/fxml"
-      fx:controller="com.storepro.controller.CajaController" spacing="20">
+<!-- Raíz apilada: la venta abajo y, encima, la capa de cobro. La confirmación y el resumen
+     viven dentro de la misma ventana (sin Stage nuevo), así que en pantalla completa de macOS
+     nunca saltan a otro escritorio. -->
+<StackPane fx:id="raiz" xmlns="http://javafx.com/javafx" xmlns:fx="http://javafx.com/fxml"
+           fx:controller="com.storepro.controller.CajaController">
+<HBox fx:id="contenido" spacing="20">
 
     <!-- ═══ Catálogo: el buscador es la entrada principal (escáner o teclado) ═══ -->
     <VBox styleClass="card" spacing="12" HBox.hgrow="ALWAYS" minWidth="0">
@@ -117,3 +123,90 @@
         </Button>
     </VBox>
 </HBox>
+
+    <!-- ═══ Capa de cobro: confirmar (efectivo y vuelto) y resumen de la venta registrada ═══ -->
+    <StackPane fx:id="capaCobro" styleClass="capa-modal" visible="false">
+        <VBox fx:id="dialogoConfirmar" styleClass="card, dialogo-cobro" spacing="14"
+              prefWidth="430" maxWidth="430" maxHeight="-Infinity" visible="false">
+            <HBox alignment="CENTER_LEFT" spacing="10">
+                <Label text="Confirmar cobro" styleClass="card-title"/>
+                <Region HBox.hgrow="ALWAYS"/>
+                <Label fx:id="lblItemsCobro" text="" styleClass="badge, badge-slate" minWidth="-Infinity"/>
+            </HBox>
+            <GridPane styleClass="ficha" hgap="12" vgap="6">
+                <columnConstraints>
+                    <ColumnConstraints minWidth="64"/>
+                    <ColumnConstraints hgrow="ALWAYS"/>
+                </columnConstraints>
+                <Label text="Cliente" styleClass="ficha-etiqueta" GridPane.rowIndex="0"/>
+                <Label fx:id="lblClienteCobro" styleClass="ficha-valor" wrapText="true"
+                       GridPane.rowIndex="0" GridPane.columnIndex="1"/>
+            </GridPane>
+            <HBox styleClass="total-box" alignment="CENTER_LEFT">
+                <Label text="Total a cobrar" styleClass="total-label"/>
+                <Region HBox.hgrow="ALWAYS"/>
+                <Label fx:id="lblTotalCobro" text="S/ 0.00" styleClass="total-amount" minWidth="-Infinity"/>
+            </HBox>
+            <VBox spacing="6">
+                <Label text="Efectivo recibido (opcional)" styleClass="field-label"/>
+                <TextField fx:id="txtEfectivo" promptText="Vacío = pago exacto" styleClass="input-efectivo"/>
+                <Label fx:id="lblVuelto" text="" styleClass="hint" wrapText="true" minHeight="-Infinity"/>
+            </VBox>
+            <HBox spacing="10" alignment="CENTER_LEFT">
+                <Button text="Volver" onAction="#cancelarCobro" styleClass="btn, btn-secondary, btn-lg"
+                        contentDisplay="RIGHT" minWidth="-Infinity">
+                    <graphic><Label text="Esc" styleClass="tecla"/></graphic>
+                </Button>
+                <Button fx:id="btnConfirmarCobro" text="Cobrar" onAction="#confirmarCobro"
+                        styleClass="btn, btn-success, btn-lg" maxWidth="Infinity" HBox.hgrow="ALWAYS"
+                        contentDisplay="RIGHT">
+                    <graphic><Label text="Enter" styleClass="tecla, tecla-invertida"/></graphic>
+                </Button>
+            </HBox>
+        </VBox>
+
+        <VBox fx:id="dialogoExito" styleClass="card, dialogo-cobro" spacing="14"
+              prefWidth="430" maxWidth="430" maxHeight="-Infinity" visible="false">
+            <HBox alignment="CENTER_LEFT" spacing="12">
+                <StackPane styleClass="icono-circulo, icono-circulo-ok" minWidth="-Infinity">
+                    <SVGPath styleClass="icono, icono-ok"><content><Iconos fx:constant="CHEQUE"/></content></SVGPath>
+                </StackPane>
+                <VBox spacing="1" minWidth="0" HBox.hgrow="ALWAYS">
+                    <Label fx:id="lblTituloExito" text="Venta registrada" styleClass="card-title"/>
+                    <Label fx:id="lblDetalleExito" text="" styleClass="hint" wrapText="true"/>
+                </VBox>
+            </HBox>
+            <GridPane styleClass="ficha" hgap="12" vgap="6">
+                <columnConstraints>
+                    <ColumnConstraints minWidth="120"/>
+                    <ColumnConstraints hgrow="ALWAYS" halignment="RIGHT"/>
+                </columnConstraints>
+                <Label text="Total cobrado" styleClass="ficha-etiqueta" GridPane.rowIndex="0"/>
+                <Label fx:id="lblTotalExito" styleClass="ficha-valor" GridPane.rowIndex="0" GridPane.columnIndex="1"/>
+                <Label text="Efectivo recibido" styleClass="ficha-etiqueta" GridPane.rowIndex="1"/>
+                <Label fx:id="lblEfectivoExito" styleClass="ficha-valor" GridPane.rowIndex="1" GridPane.columnIndex="1"/>
+            </GridPane>
+            <HBox styleClass="total-box" alignment="CENTER_LEFT">
+                <Label text="Vuelto" styleClass="total-label"/>
+                <Region HBox.hgrow="ALWAYS"/>
+                <Label fx:id="lblVueltoExito" text="S/ 0.00" styleClass="total-amount" minWidth="-Infinity"/>
+            </HBox>
+            <HBox spacing="10">
+                <Button text="Imprimir boleta" onAction="#imprimirBoleta"
+                        styleClass="btn, btn-primary" maxWidth="Infinity" HBox.hgrow="ALWAYS">
+                    <graphic><SVGPath styleClass="icono, icono-sm"><content><Iconos fx:constant="IMPRESORA"/></content></SVGPath></graphic>
+                </Button>
+                <Button text="Guardar comprobante" onAction="#guardarComprobante"
+                        styleClass="btn, btn-secondary" maxWidth="Infinity" HBox.hgrow="ALWAYS">
+                    <graphic><SVGPath styleClass="icono, icono-sm"><content><Iconos fx:constant="DESCARGAR"/></content></SVGPath></graphic>
+                </Button>
+            </HBox>
+            <Button fx:id="btnNuevaVenta" text="Nueva venta" onAction="#nuevaVenta"
+                    styleClass="btn, btn-secondary, btn-lg" maxWidth="Infinity" contentDisplay="RIGHT">
+                <graphic><Label text="Enter" styleClass="tecla"/></graphic>
+            </Button>
+            <Label text="También puede escanear el siguiente producto para empezar otra venta."
+                   styleClass="hint" wrapText="true" minHeight="-Infinity"/>
+        </VBox>
+    </StackPane>
+</StackPane>

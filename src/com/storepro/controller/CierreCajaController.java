@@ -1,11 +1,13 @@
 package com.storepro.controller;
 
 import com.storepro.model.CierreCaja;
+import com.storepro.model.ProductoVendido;
 import com.storepro.model.ResumenVentas;
 import com.storepro.model.VentasCajero;
 import com.storepro.service.NegocioException;
 import com.storepro.service.ReporteService;
 import com.storepro.util.AlertaUtil;
+import com.storepro.util.CsvUtil;
 import com.storepro.util.Formato;
 import com.storepro.util.SesionUsuario;
 import javafx.beans.property.ReadOnlyObjectWrapper;
@@ -30,6 +32,7 @@ import java.time.Month;
 import java.time.YearMonth;
 import java.time.format.DateTimeFormatter;
 import java.time.format.TextStyle;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.stream.IntStream;
@@ -37,7 +40,7 @@ import java.util.stream.IntStream;
 /**
  * Reportes › Cierre de caja (solo Administrador): resumen financiero de un día o de un
  * mes, con el desglose por cajero y los productos más vendidos. Las cifras se calculan
- * en {@link ReporteService}; aquí solo se elige el periodo y se muestran.
+ * en {@link ReporteService}; aquí solo se elige el periodo, se muestran y se exportan a CSV.
  */
 public class CierreCajaController implements Refrescable {
 
@@ -80,6 +83,9 @@ public class CierreCajaController implements Refrescable {
     private final ReporteService reporteService = new ReporteService();
     /** Total vendido del cierre mostrado, para la columna "Participación". */
     private double totalCierre;
+    /** Cierre en pantalla y cuándo se generó, para exportarlo tal cual se ve. */
+    private CierreCaja cierreActual;
+    private LocalDateTime generadoEn;
     private boolean ajustando;
 
     @FXML
@@ -209,8 +215,9 @@ public class CierreCajaController implements Refrescable {
 
     private void mostrar(CierreCaja cierre) {
         ResumenVentas r = cierre.resumen();
-        String usuario = SesionUsuario.get() == null ? "" : " por " + SesionUsuario.get().getNombre();
-        lblGenerado.setText("Generado el " + LocalDateTime.now().format(GENERADO) + usuario
+        cierreActual = cierre;
+        generadoEn = LocalDateTime.now();
+        lblGenerado.setText("Generado el " + generadoEn.format(GENERADO) + usuarioGenerador()
                 + " · del " + cierre.rango().desde().format(HistorialVentasController.FECHA)
                 + " al " + cierre.rango().hasta().format(HistorialVentasController.FECHA));
 
@@ -231,6 +238,62 @@ public class CierreCajaController implements Refrescable {
         totalCierre = r.totalVendido();
         tablaCajeros.setItems(FXCollections.observableArrayList(cierre.porCajero()));
         Listas.ranking(listaTop, cierre.topProductos(), "Sin ventas en este periodo.");
+    }
+
+    private static String usuarioGenerador() {
+        return SesionUsuario.get() == null ? "" : " por " + SesionUsuario.get().getNombre();
+    }
+
+    /**
+     * Exporta el cierre en pantalla: datos del periodo, resumen financiero, ventas por
+     * cajero y más vendidos, en bloques separados por una fila vacía.
+     */
+    @FXML
+    private void exportarCsv() {
+        if (cierreActual == null) {
+            AlertaUtil.advertencia("Exportar CSV", "Genere primero el cierre de caja.");
+            return;
+        }
+        CierreCaja c = cierreActual;
+        ResumenVentas r = c.resumen();
+        boolean diario = c.tipo() == CierreCaja.Tipo.DIARIO;
+        List<List<?>> filas = new ArrayList<>();
+        filas.add(List.of("Cierre de caja", diario ? "Diario" : "Mensual"));
+        filas.add(List.of("Periodo", lblTituloCierre.getText()));
+        filas.add(List.of("Desde", c.rango().desde()));
+        filas.add(List.of("Hasta", c.rango().hasta()));
+        filas.add(List.of("Generado", generadoEn.format(GENERADO) + usuarioGenerador()));
+        filas.add(List.of());
+        filas.add(List.of("Concepto", "Valor"));
+        filas.add(List.of("Total vendido (S/)", r.totalVendido()));
+        filas.add(List.of("Tickets (ventas activas)", r.tickets()));
+        filas.add(List.of("Ticket promedio (S/)", r.ticketPromedio()));
+        filas.add(List.of("Ventas anuladas", r.anuladas()));
+        filas.add(List.of("Monto anulado (S/)", r.montoAnulado()));
+        filas.add(List.of("Compras a proveedores (S/)", r.totalCompras()));
+        filas.add(List.of("Compras registradas", r.numeroCompras()));
+        filas.add(List.of("Ganancia bruta estimada (S/)", r.ganancia()));
+        filas.add(List.of("Margen (%)", Math.round(r.margen() * 10.0) / 10.0));
+        filas.add(List.of("Ventas menos compras (S/)", Math.round((r.totalVendido() - r.totalCompras()) * 100.0) / 100.0));
+        filas.add(List.of());
+        filas.add(List.of("Ventas por cajero"));
+        filas.add(List.of("Usuario", "Rol", "Tickets", "Anuladas", "Total vendido (S/)", "Participación (%)"));
+        for (VentasCajero v : c.porCajero()) {
+            double participacion = r.totalVendido() <= 0 ? 0 : v.total() * 100.0 / r.totalVendido();
+            filas.add(List.of(v.nombre(), v.rol(), v.tickets(), v.anuladas(), v.total(),
+                    Math.round(participacion * 10.0) / 10.0));
+        }
+        filas.add(List.of());
+        filas.add(List.of("Más vendidos"));
+        filas.add(List.of("Puesto", "Producto", "Unidades", "Monto (S/)"));
+        int puesto = 1;
+        for (ProductoVendido p : c.topProductos()) {
+            filas.add(List.of(puesto++, p.nombre(), p.unidades(), p.monto()));
+        }
+        String nombre = diario ? "cierre-diario-" + c.rango().desde()
+                : "cierre-mensual-" + YearMonth.from(c.rango().desde());
+        CsvUtil.avisarGuardado(CsvUtil.guardar(tablaCajeros.getScene().getWindow(), "Exportar cierre de caja",
+                nombre + ".csv", filas), "Cierre de caja exportado.");
     }
 
     private static boolean esFuturo(Month mes, Integer anio) {

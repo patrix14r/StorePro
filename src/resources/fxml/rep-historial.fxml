@@ -8,6 +8,7 @@
 <?import javafx.scene.control.TableView?>
 <?import javafx.scene.control.TextField?>
 <?import javafx.scene.control.ToggleButton?>
+<?import javafx.scene.control.Tooltip?>
 <?import javafx.scene.layout.GridPane?>
 <?import javafx.scene.layout.ColumnConstraints?>
 <?import javafx.scene.layout.HBox?>
@@ -53,6 +54,10 @@
             <Region HBox.hgrow="ALWAYS"/>
             <Button text="Limpiar filtros" onAction="#limpiarFiltros" styleClass="btn, btn-secondary"
                     minWidth="-Infinity"/>
+            <Button text="Exportar CSV" onAction="#exportarCsv" styleClass="btn, btn-secondary"
+                    minWidth="-Infinity">
+                <graphic><SVGPath styleClass="icono, icono-sm"><content><Iconos fx:constant="DESCARGAR"/></content></SVGPath></graphic>
+            </Button>
         </HBox>
 
         <TableView fx:id="tablaVentas" VBox.vgrow="ALWAYS">
@@ -123,6 +128,17 @@
             </HBox>
 
             <Label fx:id="lblAvisoDetalle" text="" styleClass="hint" wrapText="true" minHeight="-Infinity"/>
+            <HBox spacing="8">
+                <Button text="Imprimir boleta" onAction="#imprimirBoleta" styleClass="btn, btn-secondary"
+                        maxWidth="Infinity" HBox.hgrow="ALWAYS" minWidth="-Infinity">
+                    <graphic><SVGPath styleClass="icono, icono-sm"><content><Iconos fx:constant="IMPRESORA"/></content></SVGPath></graphic>
+                </Button>
+                <Button text="Guardar" onAction="#guardarBoleta" styleClass="btn, btn-secondary"
+                        maxWidth="Infinity" HBox.hgrow="ALWAYS" minWidth="-Infinity">
+                    <graphic><SVGPath styleClass="icono, icono-sm"><content><Iconos fx:constant="DESCARGAR"/></content></SVGPath></graphic>
+                    <tooltip><Tooltip text="Guardar la boleta como HTML para verla o imprimirla después"/></tooltip>
+                </Button>
+            </HBox>
             <Button fx:id="btnAnular" text="Anular venta" onAction="#anularVenta" styleClass="btn, btn-danger"
                     maxWidth="Infinity">
                 <graphic><SVGPath styleClass="icono, icono-sm, icono-blanco"><content><Iconos fx:constant="ANULAR"/></content></SVGPath></graphic>

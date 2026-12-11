@@ -14,3 +14,23 @@ app.recovery.pin=
 
 # Umbral de alerta de stock bajo (unidades)
 app.stock.minimo=10
+
+# ----------------------------------------------------------
+#  Datos del negocio (encabezado y pie de la boleta)
+#  Guarda este archivo en UTF-8 para que las tildes salgan bien.
+#  Los campos opcionales vacíos no se imprimen.
+# ----------------------------------------------------------
+negocio.nombre=Mi Bodega
+negocio.ruc=
+negocio.direccion=
+negocio.telefono=
+# Título del comprobante. Por defecto es un ticket interno (sin valor tributario).
+negocio.comprobante.titulo=TICKET DE VENTA
+negocio.comprobante.pie=Gracias por su compra
+
+# ----------------------------------------------------------
+#  Exportación CSV (Excel)
+#  auto = según la región del equipo (coma decimal -> separador ";", punto decimal -> ",").
+#  Si Excel muestra todo en una sola columna, cámbialo a ; o a ,
+# ----------------------------------------------------------
+csv.separador=auto

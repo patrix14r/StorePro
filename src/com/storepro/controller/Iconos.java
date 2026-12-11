@@ -100,6 +100,13 @@ public final class Iconos {
     public static final String CALENDARIO =
             "M8 2v4 M16 2v4 M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z M3 10h18";
 
+    public static final String IMPRESORA =
+            "M6 9V3h12v6 M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2 "
+                    + "M6 14h12v7H6z";
+
+    public static final String DESCARGAR =
+            "M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4 M7 10l5 5 5-5 M12 15V3";
+
     public static final String ANULAR =
             "M22 12a10 10 0 1 1-20 0a10 10 0 1 1 20 0z M15 9l-6 6 M9 9l6 6";
 

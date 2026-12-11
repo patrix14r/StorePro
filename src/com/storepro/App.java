@@ -14,6 +14,8 @@ public class App extends Application {
         // Calendarios (DatePicker) en español: meses y días según es-PE. Los montos no se
         // ven afectados porque Formato y los String.format usan su Locale explícito.
         Locale.setDefault(Locale.Category.FORMAT, Locale.forLanguageTag("es-PE"));
+        // Para abrir comprobantes guardados (HTML) con el navegador del sistema.
+        VistaUtil.setServicios(getHostServices());
         VistaUtil.mostrarLogin(stage);
     }
 

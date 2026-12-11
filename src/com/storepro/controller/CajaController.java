@@ -1,6 +1,7 @@
 package com.storepro.controller;
 
 import com.storepro.model.Cliente;
+import com.storepro.model.Comprobante;
 import com.storepro.model.DetalleVenta;
 import com.storepro.model.Producto;
 import com.storepro.service.ClienteService;
@@ -9,6 +10,7 @@ import com.storepro.service.ProductoService;
 import com.storepro.service.VentaService;
 import com.storepro.util.AlertaUtil;
 import com.storepro.util.Formato;
+import com.storepro.util.TicketUtil;
 import com.storepro.util.Validacion;
 import com.storepro.util.ValidadorUI;
 import javafx.application.Platform;
@@ -16,6 +18,8 @@ import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
 import javafx.collections.transformation.FilteredList;
 import javafx.fxml.FXML;
+import javafx.scene.Node;
+import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
@@ -25,7 +29,12 @@ import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
 import javafx.scene.input.MouseEvent;
 import javafx.scene.layout.HBox;
+import javafx.scene.layout.StackPane;
+import javafx.scene.layout.VBox;
+import javafx.stage.Window;
 
+import java.time.LocalTime;
+import java.time.format.DateTimeFormatter;
 import java.util.Optional;
 
 /**
@@ -35,10 +44,24 @@ import java.util.Optional;
  * Pensada para teclado y lector de código de barras: el buscador recibe el foco al
  * abrir la vista, Enter agrega 1 unidad del código exacto (o del único resultado),
  * F2 vuelve al buscador y F9 cobra.
+ * <p>
+ * El cobro no abre ventanas: la confirmación (con efectivo y vuelto) y el resumen de la
+ * venta registrada se muestran en una capa encima de la vista, dentro de la misma
+ * ventana. Así, en pantalla completa de macOS, nunca se salta a otro escritorio.
  */
 public class CajaController implements Refrescable {
 
-    @FXML private HBox raiz;
+    /** Paso de la capa de cobro. */
+    private enum Paso { NINGUNO, CONFIRMAR, EXITO }
+
+    /** Venta recién cobrada: su N° y el pago en efectivo (no se guarda en la BD). */
+    private record VentaCobrada(int idVenta, double efectivo, double vuelto) {
+    }
+
+    private static final DateTimeFormatter HORA = DateTimeFormatter.ofPattern("HH:mm");
+
+    @FXML private StackPane raiz;
+    @FXML private HBox contenido;
 
     // ─── Catálogo ───────────────────────────────────────────────
     @FXML private TextField txtBuscarProducto;
@@ -68,6 +91,23 @@ public class CajaController implements Refrescable {
     @FXML private Label lblItems;
     @FXML private Label lblTotal;
 
+    // ─── Capa de cobro ──────────────────────────────────────────
+    @FXML private StackPane capaCobro;
+    @FXML private VBox dialogoConfirmar;
+    @FXML private Label lblItemsCobro;
+    @FXML private Label lblClienteCobro;
+    @FXML private Label lblTotalCobro;
+    @FXML private TextField txtEfectivo;
+    @FXML private Label lblVuelto;
+    @FXML private Button btnConfirmarCobro;
+    @FXML private VBox dialogoExito;
+    @FXML private Label lblTituloExito;
+    @FXML private Label lblDetalleExito;
+    @FXML private Label lblTotalExito;
+    @FXML private Label lblEfectivoExito;
+    @FXML private Label lblVueltoExito;
+    @FXML private Button btnNuevaVenta;
+
     private final VentaService ventaService = new VentaService();
     private final ProductoService productoService = new ProductoService();
     private final ClienteService clienteService = new ClienteService();
@@ -78,6 +118,11 @@ public class CajaController implements Refrescable {
 
     private int idClienteActual = ClienteService.ID_PUBLICO_GENERAL;
     private String ultimoDniConsultado = "";
+
+    private Paso paso = Paso.NINGUNO;
+    private VentaCobrada ultimaVenta;
+    /** Boleta de la última venta, cargada al pedir imprimirla o guardarla. */
+    private Comprobante ultimoComprobante;
 
     @FXML
     public void initialize() {
@@ -97,6 +142,8 @@ public class CajaController implements Refrescable {
         txtIdProducto.setTextFormatter(ValidadorUI.enteroPositivo());
         txtCantidad.setTextFormatter(ValidadorUI.enteroPositivo());
         txtDniCliente.setTextFormatter(ValidadorUI.dni());
+        txtEfectivo.setTextFormatter(ValidadorUI.decimalPositivo());
+        txtEfectivo.textProperty().addListener((o, a, b) -> actualizarVuelto());
 
         txtIdProducto.textProperty().addListener((o, a, b) -> mostrarProductoSeleccionado());
         txtDniCliente.textProperty().addListener((o, a, dni) -> {
@@ -118,6 +165,10 @@ public class CajaController implements Refrescable {
     /** Atajos de la vista (activos solo mientras Caja tiene el foco). */
     private void configurarTeclado() {
         raiz.addEventFilter(KeyEvent.KEY_PRESSED, e -> {
+            if (paso != Paso.NINGUNO) {
+                tecladoCapa(e);
+                return;
+            }
             if (e.getCode() == KeyCode.F2) {
                 enfocarBuscador();
                 e.consume();
@@ -144,6 +195,53 @@ public class CajaController implements Refrescable {
             }
         });
         txtBuscarProducto.textProperty().addListener((o, a, b) -> mostrarAyudaBusqueda());
+        // Con el resumen abierto, escanear o escribir un producto empieza la siguiente venta.
+        raiz.addEventFilter(KeyEvent.KEY_TYPED, e -> {
+            String c = e.getCharacter();
+            if (paso == Paso.EXITO && c != null && c.length() == 1 && Character.isLetterOrDigit(c.charAt(0))) {
+                e.consume();
+                nuevaVenta();
+                txtBuscarProducto.setText(c);
+                txtBuscarProducto.end();
+            }
+        });
+    }
+
+    /**
+     * Teclado de la capa de cobro. Confirmar: Enter o F9 cobran, Esc vuelve.
+     * Resumen: Enter o Esc empiezan una nueva venta. Si el foco está en un botón,
+     * Enter lo pulsa.
+     */
+    private void tecladoCapa(KeyEvent e) {
+        KeyCode tecla = e.getCode();
+        if (tecla == KeyCode.ENTER) {
+            e.consume();
+            Node foco = raiz.getScene() == null ? null : raiz.getScene().getFocusOwner();
+            if (foco instanceof Button b && !b.isDisabled()) {
+                b.fire();
+            } else if (paso == Paso.CONFIRMAR) {
+                confirmarCobro();
+            } else {
+                nuevaVenta();
+            }
+        } else if (tecla == KeyCode.ESCAPE) {
+            e.consume();
+            if (paso == Paso.CONFIRMAR) {
+                cancelarCobro();
+            } else {
+                nuevaVenta();
+            }
+        } else if (tecla == KeyCode.F9) {
+            e.consume();
+            if (paso == Paso.CONFIRMAR) {
+                confirmarCobro();
+            }
+        } else if (tecla == KeyCode.F2) {
+            e.consume();
+            if (paso == Paso.EXITO) {
+                nuevaVenta();
+            }
+        }
     }
 
     private void enfocarBuscador() {
@@ -159,7 +257,11 @@ public class CajaController implements Refrescable {
             AlertaUtil.error("Caja", e.getMessage());
         }
         mostrarProductoSeleccionado();
-        Platform.runLater(this::enfocarBuscador);
+        Platform.runLater(() -> {
+            if (paso == Paso.NINGUNO) {
+                enfocarBuscador();
+            }
+        });
     }
 
     // ════════════════════════════════════════════════════════════
@@ -265,30 +367,166 @@ public class CajaController implements Refrescable {
         }
     }
 
+    /** F9 o botón Cobrar: abre la confirmación con el total, el efectivo y el vuelto. */
     @FXML
     private void cobrar() {
+        if (paso == Paso.CONFIRMAR) {
+            confirmarCobro();
+            return;
+        }
+        if (paso == Paso.EXITO) {
+            return;
+        }
         if (carrito.isEmpty()) {
             AlertaUtil.advertencia("Carrito vacío", "Agregue productos al carrito antes de cobrar.");
             return;
         }
-        double total = ventaService.calcularTotal(carrito);
-        if (!AlertaUtil.confirmar("Confirmar cobro", "Cliente: " + lblCliente.getText()
-                + "\nTotal a cobrar: " + Formato.moneda(total))) {
+        lblItemsCobro.setText(lblItems.getText());
+        lblClienteCobro.setText(lblCliente.getText());
+        lblTotalCobro.setText(Formato.moneda(ventaService.calcularTotal(carrito)));
+        txtEfectivo.clear();
+        actualizarVuelto();
+        mostrarPaso(Paso.CONFIRMAR);
+        Platform.runLater(txtEfectivo::requestFocus);
+    }
+
+    @FXML
+    private void cancelarCobro() {
+        mostrarPaso(Paso.NINGUNO);
+        enfocarBuscador();
+    }
+
+    /** Registra la venta y muestra el resumen con el N° de venta, el total y el vuelto. */
+    @FXML
+    private void confirmarCobro() {
+        if (paso != Paso.CONFIRMAR) {
             return;
         }
+        double total = ventaService.calcularTotal(carrito);
+        Double recibido;
+        double vuelto;
+        try {
+            recibido = leerEfectivo();
+            vuelto = VentaService.calcularVuelto(total, recibido);
+        } catch (NegocioException e) {
+            mostrarVuelto(e.getMessage(), "hint-error");
+            txtEfectivo.requestFocus();
+            return;
+        }
+        String cliente = lblCliente.getText();
         try {
             int idVenta = ventaService.registrarVenta(carrito, idClienteActual);
-            AlertaUtil.info("Venta registrada", "Venta N° " + idVenta + " cobrada con éxito.\nTotal: "
-                    + Formato.moneda(total));
+            ultimaVenta = new VentaCobrada(idVenta, recibido == null ? total : recibido, vuelto);
+            ultimoComprobante = null;
+
+            lblTituloExito.setText("Venta N° " + idVenta + " registrada");
+            lblDetalleExito.setText(cliente + " · " + LocalTime.now().format(HORA));
+            lblTotalExito.setText(Formato.moneda(total));
+            lblEfectivoExito.setText(recibido == null ? "Pago exacto" : Formato.moneda(recibido));
+            lblVueltoExito.setText(Formato.moneda(vuelto));
+
             carrito.clear();
             txtDniCliente.clear();
             establecerPublicoGeneral();
             actualizarTotales();
+            mostrarPaso(Paso.EXITO);
             refrescar();
+            Platform.runLater(btnNuevaVenta::requestFocus);
         } catch (NegocioException e) {
+            mostrarPaso(Paso.NINGUNO);
             AlertaUtil.error("No se pudo cobrar", e.getMessage());
             refrescar();
         }
+    }
+
+    @FXML
+    private void nuevaVenta() {
+        mostrarPaso(Paso.NINGUNO);
+        enfocarBuscador();
+    }
+
+    @FXML
+    private void imprimirBoleta() {
+        comprobante().ifPresent(c -> TicketUtil.imprimir(c, ventana()));
+        btnNuevaVenta.requestFocus();
+    }
+
+    @FXML
+    private void guardarComprobante() {
+        comprobante().ifPresent(c -> TicketUtil.guardar(c, ventana()));
+        btnNuevaVenta.requestFocus();
+    }
+
+    /** Boleta de la venta recién cobrada, con el efectivo y el vuelto del momento. */
+    private Optional<Comprobante> comprobante() {
+        if (ultimaVenta == null) {
+            return Optional.empty();
+        }
+        if (ultimoComprobante == null) {
+            try {
+                ultimoComprobante = ventaService.comprobante(ultimaVenta.idVenta())
+                        .conPago(ultimaVenta.efectivo(), ultimaVenta.vuelto());
+            } catch (NegocioException e) {
+                AlertaUtil.error("Boleta", "La venta N° " + ultimaVenta.idVenta()
+                        + " quedó registrada, pero no se pudo preparar su boleta.\n" + e.getMessage());
+                return Optional.empty();
+            }
+        }
+        return Optional.of(ultimoComprobante);
+    }
+
+    private Window ventana() {
+        return raiz.getScene() == null ? null : raiz.getScene().getWindow();
+    }
+
+    private void mostrarPaso(Paso nuevo) {
+        paso = nuevo;
+        boolean capa = nuevo != Paso.NINGUNO;
+        capaCobro.setVisible(capa);
+        dialogoConfirmar.setVisible(nuevo == Paso.CONFIRMAR);
+        dialogoExito.setVisible(nuevo == Paso.EXITO);
+        // La venta queda debajo, inactiva: ni el mouse ni el Tab llegan a ella.
+        contenido.setDisable(capa);
+    }
+
+    /** Efectivo escrito, o {@code null} si se dejó vacío (pago exacto). */
+    private Double leerEfectivo() {
+        String txt = txtEfectivo.getText() == null ? "" : txtEfectivo.getText().trim();
+        if (txt.isEmpty()) {
+            return null;
+        }
+        try {
+            return Double.parseDouble(txt);
+        } catch (NumberFormatException e) {
+            throw new NegocioException("Escriba el efectivo recibido como un monto, por ejemplo 50 o 20.50.");
+        }
+    }
+
+    /** Vuelto en vivo mientras se escribe el efectivo recibido. */
+    private void actualizarVuelto() {
+        if (carrito.isEmpty()) {
+            return;
+        }
+        double total = ventaService.calcularTotal(carrito);
+        try {
+            Double recibido = leerEfectivo();
+            double vuelto = VentaService.calcularVuelto(total, recibido);
+            if (recibido == null) {
+                mostrarVuelto("Sin monto: se registra como pago exacto.", "hint");
+            } else {
+                mostrarVuelto("Vuelto: " + Formato.moneda(vuelto), "hint-ok");
+            }
+            btnConfirmarCobro.setDisable(false);
+        } catch (NegocioException e) {
+            mostrarVuelto(e.getMessage(), "hint-error");
+            btnConfirmarCobro.setDisable(true);
+        }
+        btnConfirmarCobro.setText("Cobrar " + Formato.moneda(total));
+    }
+
+    private void mostrarVuelto(String texto, String estilo) {
+        lblVuelto.setText(texto);
+        lblVuelto.getStyleClass().setAll("label", estilo);
     }
 
     // ════════════════════════════════════════════════════════════

@@ -24,6 +24,10 @@
     -sp-text: #1D1D1F;
     -sp-text-2: #5E5E63;
     -sp-text-3: #737378;
+    /* Panel principal en modo claro: cifras de la franja y textos de apoyo un poco más
+       suaves (11.6:1 y 4.8:1 sobre superficie). En oscuro conservan la tinta normal. */
+    -sp-panel-cifra: #3A3A3F;
+    -sp-panel-sutil: #737378;
 
     -sp-accent: #4F46E5;
     -sp-accent-hover: #4338CA;
@@ -51,6 +55,8 @@
     -sp-danger-ring: #F6C9C9;
 
     -sp-shadow: rgba(0, 0, 0, 0.05);
+    /* Velo de la capa modal de Caja (confirmar cobro / resumen de la venta). */
+    -sp-scrim: rgba(29, 29, 31, 0.32);
     -sp-bar: #DEDCF7;
     -sp-track: #ECECF0;
     -sp-tooltip-bg: #1D1D1F;
@@ -90,6 +96,8 @@
     -sp-text: #F2F2F5;
     -sp-text-2: #A1A1AA;
     -sp-text-3: #8C8C96;
+    -sp-panel-cifra: #F2F2F5;
+    -sp-panel-sutil: #A1A1AA;
 
     -sp-accent: #6359F0;
     -sp-accent-hover: #7068F5;
@@ -117,6 +125,7 @@
     -sp-danger-ring: #5B2427;
 
     -sp-shadow: rgba(0, 0, 0, 0.35);
+    -sp-scrim: rgba(0, 0, 0, 0.60);
     -sp-bar: #2D2B4A;
     -sp-track: #26262E;
     -sp-tooltip-bg: #F2F2F5;
@@ -655,6 +664,20 @@
     -fx-text-fill: -sp-text;
     -fx-font-size: 18px;
     -fx-font-weight: bold;
+}
+
+/* Panel principal: contraste tipográfico un poco más suave en modo claro. Las cifras de
+   la franja (Vendido, Ganancia, Compras) pasan a semibold en tinta suavizada; sus etiquetas
+   y los subtítulos de tarjeta, a tinta sutil (sobre 4.5:1). El monto de Ventas de hoy no
+   cambia: sigue siendo lo primero que se lee. */
+.panel-inicio .kpi-valor {
+    -fx-text-fill: -sp-panel-cifra;
+    -fx-font-weight: 600;
+}
+
+.panel-inicio .metric-label,
+.panel-inicio .subtitulo-tarjeta {
+    -fx-text-fill: -sp-panel-sutil;
 }
 
 .kpi-tile {
@@ -1370,6 +1393,30 @@
     -fx-text-fill: -sp-text;
     -fx-font-size: 28px;
     -fx-font-weight: bold;
+}
+
+/* =====================================================================
+   CAPA MODAL DE CAJA (confirmar cobro y resumen de la venta)
+   Vive dentro de la vista, no en una ventana aparte: en pantalla completa de
+   macOS nunca abre otro escritorio.
+   ===================================================================== */
+.capa-modal {
+    -fx-background-color: -sp-scrim;
+    -fx-padding: 20;
+}
+
+.dialogo-cobro {
+    -fx-effect: dropshadow(gaussian, -sp-shadow, 30, 0, 0, 8);
+}
+
+.icono-circulo-ok {
+    -fx-background-color: -sp-success-soft;
+    -fx-border-color: transparent;
+}
+
+.input-efectivo {
+    -fx-font-size: 16px;
+    -fx-padding: 10 12;
 }
 
 /* =====================================================================
