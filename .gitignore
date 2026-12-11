@@ -14,13 +14,14 @@ config.properties
 *.p12
 *.jks
 
-# ---------- Herramientas de IA / diseño: ajustes locales ----------
-# Nunca se versionan los ajustes personales, cachés ni consentimientos de cada máquina.
-.impeccable/config.local.json
-.impeccable/*.cache.json
-.impeccable/*.local.json
-.claude/settings.local.json
-.claude/**/*.local.*
+# ---------- Herramientas de IA / diseño ----------
+# Skills, agentes, hooks y cachés de cada máquina: no forman parte del proyecto.
+# (CLAUDE.md, DESIGN.md y PRODUCT.md sí se versionan: están en la raíz.)
+.agent/
+.agents/
+.claude/
+.gemini/
+.impeccable/
 *.local.json
 
 # ---------- Compilación / artefactos ----------
