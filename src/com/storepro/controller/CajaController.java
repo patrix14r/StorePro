@@ -21,18 +21,28 @@ import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
 import javafx.scene.control.TextField;
 import javafx.scene.control.cell.PropertyValueFactory;
+import javafx.scene.input.KeyCode;
+import javafx.scene.input.KeyEvent;
 import javafx.scene.input.MouseEvent;
+import javafx.scene.layout.HBox;
 
 import java.util.Optional;
 
 /**
  * Caja registradora. Solo maneja eventos de UI; las reglas (stock, cantidades,
  * totales) viven en {@link VentaService} y {@link ClienteService}.
+ * <p>
+ * Pensada para teclado y lector de código de barras: el buscador recibe el foco al
+ * abrir la vista, Enter agrega 1 unidad del código exacto (o del único resultado),
+ * F2 vuelve al buscador y F9 cobra.
  */
 public class CajaController implements Refrescable {
 
+    @FXML private HBox raiz;
+
     // ─── Catálogo ───────────────────────────────────────────────
     @FXML private TextField txtBuscarProducto;
+    @FXML private Label lblAyudaBusqueda;
     @FXML private TableView<Producto> tablaProductos;
     @FXML private TableColumn<Producto, Integer> colProdId;
     @FXML private TableColumn<Producto, String> colProdCodigo;
@@ -99,8 +109,46 @@ public class CajaController implements Refrescable {
             }
         });
 
+        configurarTeclado();
+        mostrarAyudaBusqueda();
         establecerPublicoGeneral();
         actualizarTotales();
+    }
+
+    /** Atajos de la vista (activos solo mientras Caja tiene el foco). */
+    private void configurarTeclado() {
+        raiz.addEventFilter(KeyEvent.KEY_PRESSED, e -> {
+            if (e.getCode() == KeyCode.F2) {
+                enfocarBuscador();
+                e.consume();
+            } else if (e.getCode() == KeyCode.F9) {
+                e.consume();
+                cobrar();
+            }
+        });
+        txtBuscarProducto.addEventFilter(KeyEvent.KEY_PRESSED, e -> {
+            if (e.getCode() == KeyCode.DOWN && !filtrada.isEmpty()) {
+                tablaProductos.requestFocus();
+                tablaProductos.getSelectionModel().selectFirst();
+                e.consume();
+            } else if (e.getCode() == KeyCode.ESCAPE) {
+                txtBuscarProducto.clear();
+                e.consume();
+            }
+        });
+        tablaProductos.addEventFilter(KeyEvent.KEY_PRESSED, e -> {
+            Producto sel = tablaProductos.getSelectionModel().getSelectedItem();
+            if (e.getCode() == KeyCode.ENTER && sel != null) {
+                e.consume();
+                agregarUnidad(sel);
+            }
+        });
+        txtBuscarProducto.textProperty().addListener((o, a, b) -> mostrarAyudaBusqueda());
+    }
+
+    private void enfocarBuscador() {
+        txtBuscarProducto.requestFocus();
+        txtBuscarProducto.selectAll();
     }
 
     @Override
@@ -111,6 +159,7 @@ public class CajaController implements Refrescable {
             AlertaUtil.error("Caja", e.getMessage());
         }
         mostrarProductoSeleccionado();
+        Platform.runLater(this::enfocarBuscador);
     }
 
     // ════════════════════════════════════════════════════════════
@@ -125,17 +174,54 @@ public class CajaController implements Refrescable {
         }
         txtIdProducto.setText(String.valueOf(sel.getIdProducto()));
         if (event.getClickCount() >= 2) {
-            if (txtCantidad.getText().isBlank()) {
-                txtCantidad.setText("1");
-            }
-            agregarCarrito();
+            agregarUnidad(sel);
         } else {
             txtCantidad.requestFocus();
         }
     }
 
+    /**
+     * Enter en el buscador: agrega el producto cuyo código de barras o ID coincide
+     * exactamente con lo escrito (flujo del escáner) o, si no, el único resultado
+     * del filtro. Con varios resultados, pasa el foco a la lista para elegir.
+     */
+    @FXML
+    private void agregarDesdeBusqueda() {
+        String texto = txtBuscarProducto.getText() == null ? "" : txtBuscarProducto.getText().trim();
+        if (texto.isEmpty()) {
+            return;
+        }
+        Optional<Producto> exacto = productos.stream()
+                .filter(p -> texto.equals(p.getCodigoBarras()) || texto.equals(String.valueOf(p.getIdProducto())))
+                .findFirst();
+        Producto elegido = exacto.orElse(filtrada.size() == 1 ? filtrada.get(0) : null);
+        if (elegido != null) {
+            if (agregarUnidad(elegido)) {
+                txtBuscarProducto.clear();
+            }
+            return;
+        }
+        if (!filtrada.isEmpty()) {
+            tablaProductos.requestFocus();
+            tablaProductos.getSelectionModel().selectFirst();
+        }
+    }
+
+    /** Agrega el producto con la cantidad escrita (1 si está vacía). */
+    private boolean agregarUnidad(Producto p) {
+        txtIdProducto.setText(String.valueOf(p.getIdProducto()));
+        if (txtCantidad.getText().isBlank()) {
+            txtCantidad.setText("1");
+        }
+        return agregar();
+    }
+
     @FXML
     private void agregarCarrito() {
+        agregar();
+    }
+
+    private boolean agregar() {
         try {
             int id = ValidadorUI.leerEnteroPositivo(txtIdProducto, "el ID del producto");
             int cant = ValidadorUI.leerEnteroPositivo(txtCantidad, "la cantidad");
@@ -152,9 +238,11 @@ public class CajaController implements Refrescable {
             actualizarTotales();
             txtIdProducto.clear();
             txtCantidad.clear();
-            txtBuscarProducto.requestFocus();
+            enfocarBuscador();
+            return true;
         } catch (NegocioException e) {
             AlertaUtil.advertencia("No se puede agregar", e.getMessage());
+            return false;
         }
     }
 
@@ -265,9 +353,24 @@ public class CajaController implements Refrescable {
         }
     }
 
+    private void mostrarAyudaBusqueda() {
+        String texto = txtBuscarProducto.getText();
+        if (texto == null || texto.isBlank()) {
+            lblAyudaBusqueda.setText("Enter agrega 1 unidad · Flecha abajo para elegir de la lista · F9 cobra");
+        } else if (filtrada.isEmpty()) {
+            lblAyudaBusqueda.setText("No hay productos que coincidan con «" + texto.trim() + "».");
+        } else if (filtrada.size() == 1) {
+            lblAyudaBusqueda.setText("Enter agrega 1 unidad de " + filtrada.get(0).getNombre() + ".");
+        } else {
+            lblAyudaBusqueda.setText(filtrada.size() + " coincidencias. Flecha abajo para elegir y Enter para agregar.");
+        }
+    }
+
     private void actualizarTotales() {
         int unidades = carrito.stream().mapToInt(DetalleVenta::getCantidad).sum();
-        lblItems.setText(carrito.size() + " productos · " + unidades + " unidades");
+        lblItems.setText(carrito.isEmpty() ? "Sin productos"
+                : carrito.size() + (carrito.size() == 1 ? " producto · " : " productos · ")
+                + unidades + (unidades == 1 ? " unidad" : " unidades"));
         lblTotal.setText(Formato.moneda(ventaService.calcularTotal(carrito)));
     }
 }

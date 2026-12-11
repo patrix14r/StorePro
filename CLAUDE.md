@@ -41,7 +41,8 @@ controller  →  service  →  dao  →  MySQL
 - Credenciales solo en `config.properties` (ignorado en Git). Para nuevas claves, añádelas a `Configuracion` y a `config.properties.example`.
 - Diálogos solo vía `AlertaUtil`; carga de vistas solo vía `VistaUtil.loader("x.fxml")`.
 - Nueva vista del dashboard: crear `src/resources/fxml/x.fxml` y su controller (que implemente `Refrescable`), añadirla al enum `MenuController.Vista` (indicando `soloAdmin`) y crear su botón en `menu.fxml`.
-- Estilos: reutiliza las clases de `storepro.css` (`card`, `btn btn-primary|btn-success|btn-danger|btn-secondary`, `field-label`, `hint`, `hint-ok`, `hint-error`, `badge`, `metric-*`). Paleta: sidebar `#1E293B`, fondo `#F8FAFC`, primario `#2563EB`.
+- Estilos: la fuente de verdad visual es `DESIGN.md`. Reutiliza las clases de `storepro.css` (`card`, `btn btn-primary|btn-success|btn-danger|btn-secondary`, `field-label`, `hint`, `hint-ok`, `hint-error`, `badge`, `metric-*`). Todo color es un token `-sp-*` definido dos veces: modo claro en `.root, .dialog-pane` y modo oscuro en `.tema-oscuro`. Nunca pongas un hex en una regla de componente ni `setStyle` con colores en un controller.
+- Tema: `controller/Tema` alterna Claro/Oscuro en tiempo real (y lo recuerda con `Preferences`); toda raíz nueva de escena llama a `Tema.aplicar(raiz)` en su `initialize()`. Íconos: solo `controller/Iconos` (SVG lineal, clase `icono`); prohibido usar emojis o caracteres Unicode como íconos.
 
 ## Base de datos
 - Script maestro único y reproducible: `database/storepro.sql` (recrea tablas, SPs, vista y datos de prueba). Cualquier cambio de esquema se hace ahí.

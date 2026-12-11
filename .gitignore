@@ -5,9 +5,23 @@
 # ---------- Credenciales y configuración local ----------
 # Nunca subir credenciales reales. Usa config.properties.example como plantilla.
 config.properties
+**/config.properties
 *.env
 .env*
 !config.properties.example
+*.pem
+*.key
+*.p12
+*.jks
+
+# ---------- Herramientas de IA / diseño: ajustes locales ----------
+# Nunca se versionan los ajustes personales, cachés ni consentimientos de cada máquina.
+.impeccable/config.local.json
+.impeccable/*.cache.json
+.impeccable/*.local.json
+.claude/settings.local.json
+.claude/**/*.local.*
+*.local.json
 
 # ---------- Compilación / artefactos ----------
 out/
@@ -39,10 +53,19 @@ nbproject/
 # ---------- Logs y temporales ----------
 *.log
 logs/
+tmp/
+temp/
+.tmp/
 *.tmp
+*.temp
 *.bak
+*.orig
 *.swp
+*.swo
 *~
+__pycache__/
+*.pyc
+node_modules/
 
 # ---------- macOS ----------
 .DS_Store
@@ -51,3 +74,11 @@ logs/
 ._*
 .Spotlight-V100
 .Trashes
+Icon?
+.fseventsd
+.TemporaryItems
+
+# ---------- Windows ----------
+Thumbs.db
+ehthumbs.db
+Desktop.ini

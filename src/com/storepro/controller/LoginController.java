@@ -9,6 +9,7 @@ import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.PasswordField;
 import javafx.scene.control.TextField;
+import javafx.scene.layout.StackPane;
 import javafx.stage.Stage;
 
 import java.util.Optional;
@@ -19,6 +20,7 @@ public class LoginController {
     private static final int MAX_INTENTOS = 3;
     private static final long BLOQUEO_MS = 30_000;
 
+    @FXML private StackPane raiz;
     @FXML private TextField txtUsuario;
     @FXML private PasswordField txtPassword;
     @FXML private Label lblError;
@@ -30,6 +32,7 @@ public class LoginController {
 
     @FXML
     public void initialize() {
+        Tema.aplicar(raiz);
         ocultarError();
         txtUsuario.textProperty().addListener((o, a, b) -> ocultarError());
         txtPassword.textProperty().addListener((o, a, b) -> ocultarError());

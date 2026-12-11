@@ -4,12 +4,21 @@ import com.storepro.model.Usuario;
 import com.storepro.util.AlertaUtil;
 import com.storepro.util.SesionUsuario;
 import com.storepro.util.VistaUtil;
+import javafx.application.Platform;
 import javafx.fxml.FXML;
 import javafx.fxml.FXMLLoader;
 import javafx.scene.Node;
 import javafx.scene.Parent;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
+import javafx.scene.control.TextField;
+import javafx.scene.control.ToggleButton;
+import javafx.scene.control.ToggleGroup;
+import javafx.scene.input.KeyCode;
+import javafx.scene.input.KeyCodeCombination;
+import javafx.scene.input.KeyCombination;
+import javafx.scene.input.KeyEvent;
+import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.StackPane;
 import javafx.stage.Stage;
 
@@ -23,6 +32,8 @@ import java.util.Map;
 /**
  * Shell del dashboard: sidebar de navegación + contenedor central dinámico.
  * Las vistas se cargan bajo demanda, se cachean y se refrescan al mostrarse.
+ * También aloja el buscador rápido (Ctrl/⌘ + K), el selector de tema y la tarjeta
+ * de perfil con el rol del usuario en sesión.
  */
 public class MenuController {
 
@@ -47,6 +58,12 @@ public class MenuController {
             this.soloAdmin = soloAdmin;
         }
     }
+
+    @FXML private BorderPane raiz;
+    @FXML private TextField txtBuscarRapido;
+    @FXML private Label lblAtajoBuscar;
+    @FXML private ToggleButton tglClaro;
+    @FXML private ToggleButton tglOscuro;
 
     @FXML private Button btnInicio;
     @FXML private Button btnInventario;
@@ -95,7 +112,59 @@ public class MenuController {
         lblSeccionAdmin.setVisible(admin);
         lblSeccionAdmin.setManaged(admin);
 
+        configurarTema();
+        configurarBuscador();
+        // Foco inicial neutro; la vista que lo necesite (Caja) lo toma después.
+        Platform.runLater(contenedor::requestFocus);
+
         navegar(admin ? Vista.INICIO : Vista.CAJA);
+    }
+
+    /** Selector Claro/Oscuro: siempre hay una opción marcada y el cambio es inmediato. */
+    private void configurarTema() {
+        Tema.aplicar(raiz);
+        ToggleGroup grupo = new ToggleGroup();
+        tglClaro.setToggleGroup(grupo);
+        tglOscuro.setToggleGroup(grupo);
+        grupo.selectToggle(Tema.esOscuro() ? tglOscuro : tglClaro);
+        grupo.selectedToggleProperty().addListener((o, anterior, nuevo) -> {
+            if (nuevo == null) {
+                grupo.selectToggle(anterior);
+                return;
+            }
+            Tema.establecer(nuevo == tglOscuro ? Tema.Modo.OSCURO : Tema.Modo.CLARO);
+        });
+        Tema.modoProperty().addListener((o, a, modo) ->
+                grupo.selectToggle(modo == Tema.Modo.OSCURO ? tglOscuro : tglClaro));
+    }
+
+    /** Atajo global Ctrl+K (⌘K en macOS) para enfocar el buscador; Esc lo limpia. */
+    private void configurarBuscador() {
+        boolean mac = System.getProperty("os.name", "").toLowerCase(Locale.ROOT).contains("mac");
+        lblAtajoBuscar.setText(mac ? "\u2318K" : "Ctrl K");
+        txtBuscarRapido.addEventFilter(KeyEvent.KEY_PRESSED, e -> {
+            if (e.getCode() == KeyCode.ESCAPE) {
+                txtBuscarRapido.clear();
+                contenedor.requestFocus();
+            }
+        });
+        raiz.sceneProperty().addListener((o, anterior, escena) -> {
+            if (escena != null) {
+                escena.getAccelerators().put(new KeyCodeCombination(KeyCode.K, KeyCombination.SHORTCUT_DOWN), () -> {
+                    txtBuscarRapido.requestFocus();
+                    txtBuscarRapido.selectAll();
+                });
+            }
+        });
+    }
+
+    @FXML
+    private void buscarRapido() {
+        String texto = txtBuscarRapido.getText() == null ? "" : txtBuscarRapido.getText().trim();
+        if (navegar(Vista.INVENTARIO) && controladores.get(Vista.INVENTARIO) instanceof InventarioController inv) {
+            inv.buscar(texto);
+        }
+        txtBuscarRapido.clear();
     }
 
     @FXML private void irInicio() { navegar(Vista.INICIO); }
@@ -105,10 +174,11 @@ public class MenuController {
     @FXML private void irMantenimiento() { navegar(Vista.MANTENIMIENTO); }
     @FXML private void irEmpleados() { navegar(Vista.EMPLEADOS); }
 
-    private void navegar(Vista vista) {
+    /** Muestra la vista indicada; devuelve {@code false} si el rol no tiene acceso o falló la carga. */
+    private boolean navegar(Vista vista) {
         if (vista.soloAdmin && !SesionUsuario.esAdmin()) {
             AlertaUtil.advertencia("Acceso restringido", "Su rol no tiene acceso a " + vista.titulo + ".");
-            return;
+            return false;
         }
         try {
             Node nodo = vistas.get(vista);
@@ -116,7 +186,11 @@ public class MenuController {
                 FXMLLoader loader = VistaUtil.loader(vista.fxml);
                 Parent root = loader.load();
                 vistas.put(vista, root);
-                controladores.put(vista, loader.getController());
+                Object controlador = loader.getController();
+                controladores.put(vista, controlador);
+                if (controlador instanceof InicioController inicio) {
+                    inicio.setAccesos(() -> navegar(Vista.COMPRAS), () -> navegar(Vista.INVENTARIO));
+                }
                 nodo = root;
             }
             if (controladores.get(vista) instanceof Refrescable r) {
@@ -127,9 +201,11 @@ public class MenuController {
             lblSubtituloVista.setText(vista.subtitulo);
             botones.forEach((v, b) -> b.getStyleClass().remove("nav-active"));
             botones.get(vista).getStyleClass().add("nav-active");
+            return true;
         } catch (IOException | RuntimeException e) {
             e.printStackTrace();
             AlertaUtil.error("Error de vista", "No se pudo cargar la vista " + vista.titulo + ":\n" + e.getMessage());
+            return false;
         }
     }
 

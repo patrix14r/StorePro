@@ -4,6 +4,9 @@
 <?import javafx.scene.control.TableColumn?>
 <?import javafx.scene.control.TableView?>
 <?import javafx.scene.control.TextField?>
+<?import javafx.scene.control.ToggleButton?>
+<?import javafx.scene.control.Tooltip?>
+<?import javafx.scene.layout.FlowPane?>
 <?import javafx.scene.layout.HBox?>
 <?import javafx.scene.layout.Region?>
 <?import javafx.scene.layout.VBox?>
@@ -12,22 +15,29 @@
       fx:controller="com.storepro.controller.InventarioController" styleClass="card" spacing="14">
 
     <HBox alignment="CENTER_LEFT" spacing="12">
-        <TextField fx:id="txtBusqueda" promptText="Buscar por nombre, código, categoría o ID…"
+        <TextField fx:id="txtBusqueda" promptText="Buscar por nombre, código o categoría…"
                    prefWidth="380" styleClass="search-field"/>
         <Region HBox.hgrow="ALWAYS"/>
-        <Label text="Stock bajo" styleClass="badge, badge-amber"/>
-        <Label text="Agotado" styleClass="badge, badge-red"/>
-        <Label fx:id="lblConteo" text="" styleClass="hint"/>
+        <!-- Filtros de estado del stock: también sirven de leyenda de colores de las filas. -->
+        <ToggleButton fx:id="tglStockBajo" text="Stock bajo" styleClass="badge, badge-amber, filtro-stock">
+            <tooltip><Tooltip text="Mostrar solo productos con stock bajo"/></tooltip>
+        </ToggleButton>
+        <ToggleButton fx:id="tglAgotado" text="Agotado" styleClass="badge, badge-red, filtro-stock">
+            <tooltip><Tooltip text="Mostrar solo productos agotados"/></tooltip>
+        </ToggleButton>
+        <Label fx:id="lblConteo" text="" styleClass="hint" minWidth="-Infinity"/>
     </HBox>
+
+    <!-- Filtro rápido por categoría: "Todas" + cada categoría de la BD (lo llena el controlador). -->
+    <FlowPane fx:id="barraCategorias" hgap="8" vgap="8"/>
 
     <TableView fx:id="tablaProductos" VBox.vgrow="ALWAYS">
         <columnResizePolicy><TableView fx:constant="CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN"/></columnResizePolicy>
-        <placeholder><Label text="No hay productos que coincidan con la búsqueda." styleClass="hint"/></placeholder>
+        <placeholder><Label text="No hay productos que coincidan con los filtros." styleClass="hint"/></placeholder>
         <columns>
-            <TableColumn fx:id="colId" text="ID" prefWidth="70"/>
             <TableColumn fx:id="colCodigo" text="Código" prefWidth="150"/>
-            <TableColumn fx:id="colNombre" text="Producto" prefWidth="360"/>
-            <TableColumn fx:id="colCategoria" text="Categoría" prefWidth="140"/>
+            <TableColumn fx:id="colNombre" text="Producto" prefWidth="380"/>
+            <TableColumn fx:id="colCategoria" text="Categoría" prefWidth="150"/>
             <TableColumn fx:id="colPrecio" text="Precio venta" prefWidth="120"/>
             <TableColumn fx:id="colStock" text="Stock" prefWidth="90"/>
         </columns>
