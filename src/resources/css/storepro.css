@@ -13,7 +13,7 @@
 /* ---------- Tokens: modo claro (lienzo frío, acento azul eléctrico) ---------- */
 .root,
 .dialog-pane {
-    -sp-canvas: #F4F6FA;
+    -sp-canvas: #EEF2F7;
     -sp-sidebar: #FFFFFF;
     -sp-surface: #FFFFFF;
     -sp-surface-2: #F6F8FB;
@@ -23,14 +23,14 @@
     /* Tarjetas, campos y filas. En claro son superficie opaca; en oscuro, capas
        translúcidas sobre el lienzo con aura (ver el bloque .tema-oscuro). */
     -sp-card: #FFFFFF;
-    -sp-card-border: #E3E7EF;
-    -sp-card-border-top: #E3E7EF;
+    -sp-card-border: #DAE0EA;
+    -sp-card-border-top: #E1E6EF;
     -sp-campo: #FFFFFF;
     -sp-tabla: #FFFFFF;
     -sp-fila: #FFFFFF;
-    /* Aura radial del lienzo: invisible en claro. */
-    -sp-aura: transparent;
-    -sp-aura-2: transparent;
+    /* Aura radial del lienzo: en claro, apenas un matiz azul que da vida al gris. */
+    -sp-aura: rgba(10, 102, 255, 0.05);
+    -sp-aura-2: rgba(10, 102, 255, 0.025);
 
     -sp-text: #111827;
     -sp-text-2: #4B5563;
@@ -72,7 +72,7 @@
     -sp-danger-soft: #FEEDED;
     -sp-danger-ring: #FBC4C4;
 
-    -sp-shadow: rgba(15, 23, 42, 0.06);
+    -sp-shadow: rgba(15, 23, 42, 0.07);
     /* Velo de la capa modal de Caja (confirmar cobro / resumen de la venta). */
     -sp-scrim: rgba(17, 24, 39, 0.32);
     /* Gráfico de barras: azules vivos; el periodo actual en el acento sólido. */
@@ -251,13 +251,18 @@
     -fx-padding: 0 6 4 6;
 }
 
+/* Logo oficial (PNG recortado con radio 9 en el FXML) y un borde fino encima que le da
+   canto sobre el sidebar blanco y en oscuro. */
 .brand-logo {
-    -fx-background-color: -sp-accent;
-    -fx-background-radius: 9;
     -fx-min-width: 34;
     -fx-min-height: 34;
     -fx-max-width: 34;
     -fx-max-height: 34;
+}
+
+.brand-logo-borde {
+    -fx-border-color: -sp-card-border;
+    -fx-border-radius: 9;
 }
 
 .brand-title {
@@ -520,7 +525,7 @@
     -fx-border-color: -sp-card-border-top -sp-card-border -sp-card-border -sp-card-border;
     -fx-border-radius: 12;
     -fx-padding: 20;
-    -fx-effect: dropshadow(gaussian, -sp-shadow, 10, 0, 0, 2);
+    -fx-effect: dropshadow(gaussian, -sp-shadow, 12, 0, 0, 3);
 }
 
 /* Oscuro: tarjeta translúcida con borde fino luminoso (el canto superior, un poco más
@@ -954,9 +959,10 @@
     -fx-background-color: transparent;
 }
 
+/* Foco: solo un borde azul sólido, sin resplandor exterior. */
 .text-field:focused, .password-field:focused, .text-area:focused {
     -fx-border-color: -sp-accent;
-    -fx-effect: dropshadow(three-pass-box, -sp-focus, 3, 0.6, 0, 0);
+    -fx-effect: null;
 }
 
 .text-field:disabled {
@@ -1058,7 +1064,7 @@
 .date-picker:focused,
 .date-picker:showing {
     -fx-border-color: -sp-accent;
-    -fx-effect: dropshadow(three-pass-box, -sp-focus, 3, 0.6, 0, 0);
+    -fx-effect: null;
 }
 
 .date-picker > .text-field,
@@ -1302,15 +1308,24 @@
 /* Columnas numéricas alineadas a la derecha (cantidades, conteos y porcentajes). */
 .table-cell.columna-numero {
     -fx-alignment: CENTER-RIGHT;
+    -fx-padding: 0 12 0 8;
 }
 
 .table-view .placeholder .label {
     -fx-text-fill: -sp-text-3;
 }
 
-/* Scrollbars discretas */
+/* Scrollbars discretas, con aire a su izquierda para no rozar montos ni horas. */
 .scroll-bar {
     -fx-background-color: transparent;
+}
+
+.scroll-bar:vertical {
+    -fx-padding: 3 2 3 5;
+}
+
+.scroll-bar:horizontal {
+    -fx-padding: 5 3 2 3;
 }
 
 .scroll-bar .thumb {
@@ -1344,6 +1359,12 @@
     -fx-padding: 0;
     -fx-background-insets: 0;
     -fx-border-color: transparent;
+}
+
+/* Filas de las listas del panel: margen derecho para que la barra de desplazamiento
+   nunca quede pegada a los badges, montos u horas. */
+.lista-filas {
+    -fx-padding: 0 10 0 0;
 }
 
 /* Tooltips y menús contextuales */
@@ -1546,15 +1567,10 @@
 
 .login-logo {
     -fx-background-color: -sp-login-logo;
-    -fx-background-radius: 16;
+    -fx-background-radius: 24;
     -fx-border-color: -sp-login-logo-borde;
-    -fx-border-radius: 16;
-}
-
-.login-logo .icono {
-    -fx-stroke: -sp-login-hero-tinta;
-    -fx-scale-x: 1.3;
-    -fx-scale-y: 1.3;
+    -fx-border-radius: 24;
+    -fx-padding: 6;
 }
 
 .login-hero-titulo {

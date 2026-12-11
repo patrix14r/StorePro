@@ -151,7 +151,7 @@
             <Label fx:id="lblUmbral" text="" styleClass="hint" wrapText="true"/>
             <ScrollPane fx:id="scrollAlertas" fitToWidth="true" hbarPolicy="NEVER" minHeight="0"
                         styleClass="lista-scroll">
-                <VBox fx:id="listaAlertas"/>
+                <VBox fx:id="listaAlertas" styleClass="lista-filas"/>
             </ScrollPane>
             <HBox spacing="8">
                 <Button text="Registrar compra" onAction="#irCompras" styleClass="btn, btn-primary"
@@ -166,7 +166,7 @@
             <Label text="Últimas ventas" styleClass="card-title"/>
             <ScrollPane fitToWidth="true" hbarPolicy="NEVER" VBox.vgrow="ALWAYS" minHeight="0" prefHeight="106"
                         styleClass="lista-scroll">
-                <VBox fx:id="listaVentas"/>
+                <VBox fx:id="listaVentas" styleClass="lista-filas"/>
             </ScrollPane>
         </VBox>
     </VBox>

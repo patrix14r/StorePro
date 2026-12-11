@@ -2,15 +2,19 @@
 
 <?import com.storepro.controller.Iconos?>
 <?import javafx.geometry.Insets?>
+<?import javafx.geometry.Rectangle2D?>
 <?import javafx.scene.control.Button?>
 <?import javafx.scene.control.Label?>
 <?import javafx.scene.control.TextField?>
 <?import javafx.scene.control.ToggleButton?>
+<?import javafx.scene.image.Image?>
+<?import javafx.scene.image.ImageView?>
 <?import javafx.scene.layout.BorderPane?>
 <?import javafx.scene.layout.HBox?>
 <?import javafx.scene.layout.Region?>
 <?import javafx.scene.layout.StackPane?>
 <?import javafx.scene.layout.VBox?>
+<?import javafx.scene.shape.Rectangle?>
 <?import javafx.scene.shape.SVGPath?>
 
 <BorderPane fx:id="raiz" xmlns="http://javafx.com/javafx" xmlns:fx="http://javafx.com/fxml"
@@ -22,8 +26,19 @@
         <VBox styleClass="sidebar" prefWidth="240" minWidth="240" maxWidth="240">
 
             <HBox styleClass="brand" alignment="CENTER_LEFT" spacing="10">
+                <!-- Logo oficial con esquinas suaves; el borde fino va encima para que el
+                     fondo blanco del PNG no se pierda sobre el sidebar claro. -->
                 <StackPane styleClass="brand-logo">
-                    <SVGPath styleClass="icono, icono-blanco"><content><Iconos fx:constant="MARCA"/></content></SVGPath>
+                    <ImageView fitWidth="34" fitHeight="34" preserveRatio="true" smooth="true">
+                        <image>
+                            <Image url="@../images/storepro-icon.png" requestedWidth="84" requestedHeight="84"
+                                   preserveRatio="true" smooth="true"/>
+                        </image>
+                        <!-- Recorta parte del margen blanco del PNG para que la marca se lea a 34 px. -->
+                        <viewport><Rectangle2D minX="8" minY="8" width="68" height="68"/></viewport>
+                        <clip><Rectangle width="34" height="34" arcWidth="18" arcHeight="18"/></clip>
+                    </ImageView>
+                    <Region styleClass="brand-logo-borde" mouseTransparent="true"/>
                 </StackPane>
                 <VBox spacing="1">
                     <Label text="StorePro" styleClass="brand-title"/>

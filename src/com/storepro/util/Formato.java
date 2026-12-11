@@ -19,11 +19,15 @@ public final class Formato {
     /** Fábrica de celdas que muestra un Double como moneda, alineado a la derecha. */
     public static <S> Callback<TableColumn<S, Double>, TableCell<S, Double>> celdaMoneda() {
         return col -> new TableCell<>() {
+            {
+                // Alineación y margen derecho (separa el monto de la barra de scroll) en storepro.css.
+                getStyleClass().add("columna-numero");
+            }
+
             @Override
             protected void updateItem(Double item, boolean empty) {
                 super.updateItem(item, empty);
                 setText(empty || item == null ? null : moneda(item));
-                setStyle("-fx-alignment: CENTER-RIGHT;");
             }
         };
     }
