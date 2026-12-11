@@ -1,11 +1,18 @@
 package com.storepro.controller;
 
+import com.storepro.model.AnaliticaPeriodo;
+import com.storepro.model.PeriodoGrafico;
 import com.storepro.model.Producto;
+import com.storepro.model.ProductoVendido;
+import com.storepro.model.PuntoSerie;
+import com.storepro.model.RangoFechas;
 import com.storepro.model.ResumenDashboard;
+import com.storepro.model.ResumenVentas;
 import com.storepro.model.Venta;
 import com.storepro.service.DashboardService;
 import com.storepro.service.NegocioException;
 import com.storepro.service.ProductoService;
+import com.storepro.service.ReporteService;
 import com.storepro.service.VentaService;
 import com.storepro.util.AlertaUtil;
 import com.storepro.util.Formato;
@@ -15,6 +22,7 @@ import javafx.geometry.Pos;
 import javafx.scene.Node;
 import javafx.scene.control.Label;
 import javafx.scene.control.ScrollPane;
+import javafx.scene.control.ToggleButton;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
@@ -26,18 +34,17 @@ import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 import java.time.format.TextStyle;
-import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 
 /**
- * Panel principal: ventas del día, barras de los últimos 7 días, dona con el estado
- * del inventario, alertas de stock bajo con acceso a Compras y últimas ventas.
+ * Panel principal: ventas del día; rendimiento de un periodo (7 días, este mes o
+ * 6 meses) con lo vendido, la ganancia estimada, las compras a proveedores, las barras
+ * y el Top 5 de productos; estado del inventario, alertas de stock y últimas ventas.
  * <p>
- * Solo usa servicios existentes; las agregaciones de este controlador son de
- * presentación (agrupar por día para el gráfico), no reglas de negocio.
+ * Todas las cifras llegan agregadas desde los servicios; aquí solo se formatean.
  */
 public class InicioController implements Refrescable {
 
@@ -46,8 +53,11 @@ public class InicioController implements Refrescable {
     private static final DateTimeFormatter HORA = DateTimeFormatter.ofPattern("HH:mm");
     private static final DateTimeFormatter DIA_MES = DateTimeFormatter.ofPattern("d MMM", ES);
     private static final DateTimeFormatter DETALLE_DIA = DateTimeFormatter.ofPattern("EEEE d 'de' MMMM", ES);
-    private static final int DIAS_GRAFICO = 7;
+    private static final DateTimeFormatter MES_ANIO = DateTimeFormatter.ofPattern("MMMM yyyy", ES);
+    private static final DateTimeFormatter RANGO_CORTO = DateTimeFormatter.ofPattern("d MMM yyyy", ES);
     private static final int MAX_ALERTAS = 8;
+    /** Por debajo de este ancho la columna principal oculta la dona para no apretar la leyenda. */
+    private static final double ANCHO_MINIMO_DONA = 640;
     private static final int MAX_VENTAS = 8;
     /** Tope de la lista de alertas (unas 5 filas); a partir de ahí se desplaza. */
     private static final double ALTURA_MAX_ALERTAS = 264;
@@ -57,8 +67,21 @@ public class InicioController implements Refrescable {
     @FXML private Label lblVentasHoy;
     @FXML private Label lblTicketPromedio;
     @FXML private Label lblMontoAyer;
-    @FXML private Label lblResumenSemana;
+
+    @FXML private VBox columnaPrincipal;
+    @FXML private Label lblRangoPeriodo;
+    @FXML private ToggleButton tgl7Dias;
+    @FXML private ToggleButton tglMes;
+    @FXML private ToggleButton tgl6Meses;
+    @FXML private Label lblVendidoPeriodo;
+    @FXML private Label lblTicketsPeriodo;
+    @FXML private Label lblGananciaPeriodo;
+    @FXML private Label lblMargenPeriodo;
+    @FXML private Label lblComprasPeriodo;
+    @FXML private Label lblNumeroCompras;
     @FXML private HBox graficoBarras;
+    @FXML private Label lblTopPeriodo;
+    @FXML private VBox listaTop;
 
     @FXML private StackPane contenedorDona;
     @FXML private Label lblDisponibles;
@@ -76,6 +99,9 @@ public class InicioController implements Refrescable {
     private final DashboardService dashboardService = new DashboardService();
     private final ProductoService productoService = new ProductoService();
     private final VentaService ventaService = new VentaService();
+    private final ReporteService reporteService = new ReporteService();
+
+    private PeriodoGrafico periodo = PeriodoGrafico.ULTIMOS_7_DIAS;
 
     private Runnable irCompras = () -> { };
     private Runnable irInventario = () -> { };
@@ -89,6 +115,25 @@ public class InicioController implements Refrescable {
         // vacío entre las filas y los botones cuando hay pocas alertas.
         scrollAlertas.prefViewportHeightProperty().bind(
                 Bindings.min(listaAlertas.heightProperty(), ALTURA_MAX_ALERTAS));
+
+        tgl7Dias.setUserData(PeriodoGrafico.ULTIMOS_7_DIAS);
+        tglMes.setUserData(PeriodoGrafico.ESTE_MES);
+        tgl6Meses.setUserData(PeriodoGrafico.ULTIMOS_6_MESES);
+        TablaUtil.selector(nuevo -> {
+            periodo = (PeriodoGrafico) nuevo.getUserData();
+            try {
+                mostrarAnalitica(reporteService.analitica(periodo));
+            } catch (NegocioException e) {
+                AlertaUtil.error("Panel principal", e.getMessage());
+            }
+        }, tgl7Dias, tglMes, tgl6Meses);
+
+        // En ventanas angostas la dona se oculta y la leyenda conserva su espacio.
+        columnaPrincipal.widthProperty().addListener((o, a, ancho) -> {
+            boolean visible = ancho.doubleValue() >= ANCHO_MINIMO_DONA;
+            contenedorDona.setVisible(visible);
+            contenedorDona.setManaged(visible);
+        });
     }
 
     /** Accesos rápidos que inyecta el {@link MenuController} (respetan el control de roles). */
@@ -112,59 +157,28 @@ public class InicioController implements Refrescable {
         try {
             ResumenDashboard r = dashboardService.resumen();
             List<Producto> stockBajo = productoService.listarStockBajo();
-            List<Venta> ventas = ventaService.listarVentas();
 
-            mostrarVentasDelDia(r, ventas);
+            mostrarVentasDelDia(r);
+            mostrarAnalitica(reporteService.analitica(periodo));
             mostrarInventario(r, stockBajo);
             mostrarAlertas(stockBajo);
-            mostrarUltimasVentas(ventas);
+            mostrarUltimasVentas(ventaService.ultimasVentas(MAX_VENTAS));
         } catch (NegocioException e) {
             AlertaUtil.error("Panel principal", e.getMessage());
         }
     }
 
     // ════════════════════════════════════════════════════════════
-    //  VENTAS
+    //  VENTAS DE HOY
     // ════════════════════════════════════════════════════════════
 
-    private void mostrarVentasDelDia(ResumenDashboard r, List<Venta> ventas) {
-        LocalDate hoy = LocalDate.now();
-        double[] montoPorDia = new double[DIAS_GRAFICO];
-        int[] ventasPorDia = new int[DIAS_GRAFICO];
-        for (Venta v : ventas) {
-            LocalDateTime fecha = leerFecha(v);
-            if (fecha == null) {
-                continue;
-            }
-            long atras = ChronoUnit.DAYS.between(fecha.toLocalDate(), hoy);
-            if (atras >= 0 && atras < DIAS_GRAFICO) {
-                int i = DIAS_GRAFICO - 1 - (int) atras;
-                montoPorDia[i] += v.getTotal();
-                ventasPorDia[i]++;
-            }
-        }
-
+    private void mostrarVentasDelDia(ResumenDashboard r) {
         double montoHoy = r.montoVentasHoy();
-        double montoAyer = montoPorDia[DIAS_GRAFICO - 2];
         lblMontoHoy.setText(Formato.moneda(montoHoy));
         lblVentasHoy.setText(String.valueOf(r.ventasHoy()));
         lblTicketPromedio.setText(Formato.moneda(r.ventasHoy() == 0 ? 0 : montoHoy / r.ventasHoy()));
-        lblMontoAyer.setText(Formato.moneda(montoAyer));
-        mostrarComparativa(montoHoy, montoAyer);
-
-        List<Graficos.Barra> barras = new ArrayList<>();
-        double totalSemana = 0;
-        for (int i = 0; i < DIAS_GRAFICO; i++) {
-            LocalDate dia = hoy.minusDays(DIAS_GRAFICO - 1L - i);
-            boolean esHoy = i == DIAS_GRAFICO - 1;
-            String etiqueta = esHoy ? "Hoy" : diaCorto(dia);
-            String detalle = capitalizar(dia.format(DETALLE_DIA)) + "\n" + Formato.moneda(montoPorDia[i])
-                    + " · " + ventasPorDia[i] + (ventasPorDia[i] == 1 ? " venta" : " ventas");
-            barras.add(new Graficos.Barra(etiqueta, montoPorDia[i], detalle, esHoy));
-            totalSemana += montoPorDia[i];
-        }
-        Graficos.dibujarBarras(graficoBarras, barras);
-        lblResumenSemana.setText("Total: " + Formato.moneda(totalSemana));
+        lblMontoAyer.setText(Formato.moneda(r.montoVentasAyer()));
+        mostrarComparativa(montoHoy, r.montoVentasAyer());
     }
 
     private void mostrarComparativa(double hoy, double ayer) {
@@ -188,13 +202,12 @@ public class InicioController implements Refrescable {
     private void mostrarUltimasVentas(List<Venta> ventas) {
         listaVentas.getChildren().clear();
         if (ventas.isEmpty()) {
-            listaVentas.getChildren().add(estadoVacio(Iconos.RECIBO, "icono-acento",
+            listaVentas.getChildren().add(Listas.estadoVacio(Iconos.RECIBO, "icono-acento",
                     "Aún no hay ventas registradas.\nAparecerán aquí al cobrar en Caja."));
             return;
         }
         LocalDate hoy = LocalDate.now();
-        int n = Math.min(MAX_VENTAS, ventas.size());
-        for (int i = 0; i < n; i++) {
+        for (int i = 0; i < ventas.size(); i++) {
             Venta v = ventas.get(i);
             LocalDateTime fecha = leerFecha(v);
             String cuando = fecha == null ? v.getFecha()
@@ -211,15 +224,78 @@ public class InicioController implements Refrescable {
             HBox.setHgrow(textos, Priority.ALWAYS);
 
             Label monto = new Label(Formato.moneda(v.getTotal()));
-            monto.getStyleClass().add("fila-monto");
-            Label hora = new Label(cuando);
-            hora.getStyleClass().add("fila-sub");
+            monto.getStyleClass().add(v.esAnulada() ? "fila-monto-anulado" : "fila-monto");
+            Label hora = new Label(v.esAnulada() ? "Anulada" : cuando);
+            hora.getStyleClass().add(v.esAnulada() ? "fila-sub-peligro" : "fila-sub");
             VBox derecha = new VBox(1, monto, hora);
             derecha.setAlignment(Pos.CENTER_RIGHT);
             derecha.setMinWidth(Region.USE_PREF_SIZE);
 
-            listaVentas.getChildren().add(fila(circuloIcono(Iconos.RECIBO, false), textos, derecha, i == n - 1));
+            listaVentas.getChildren().add(fila(circuloIcono(Iconos.RECIBO, false), textos, derecha,
+                    i == ventas.size() - 1));
         }
+    }
+
+    // ════════════════════════════════════════════════════════════
+    //  RENDIMIENTO DEL PERIODO
+    // ════════════════════════════════════════════════════════════
+
+    private void mostrarAnalitica(AnaliticaPeriodo a) {
+        RangoFechas rango = a.rango();
+        lblRangoPeriodo.setText(a.periodo().getEtiqueta() + " · " + rango.desde().format(RANGO_CORTO)
+                + " al " + rango.hasta().format(RANGO_CORTO));
+
+        ResumenVentas r = a.resumen();
+        lblVendidoPeriodo.setText(Formato.moneda(r.totalVendido()));
+        lblTicketsPeriodo.setText(r.tickets() + (r.tickets() == 1 ? " venta" : " ventas")
+                + (r.anuladas() > 0 ? " · " + r.anuladas() + (r.anuladas() == 1 ? " anulada" : " anuladas") : ""));
+        lblGananciaPeriodo.setText(Formato.moneda(r.ganancia()));
+        lblMargenPeriodo.setText(r.totalVendido() <= 0 ? "Sin ventas en el periodo"
+                : String.format(ES, "Margen %.1f %% sobre lo vendido", r.margen()));
+        lblComprasPeriodo.setText(Formato.moneda(r.totalCompras()));
+        lblNumeroCompras.setText(r.numeroCompras() + (r.numeroCompras() == 1 ? " compra registrada"
+                : " compras registradas"));
+
+        dibujarSerie(a);
+        mostrarTop(a.topProductos());
+    }
+
+    private void dibujarSerie(AnaliticaPeriodo a) {
+        List<PuntoSerie> serie = a.serie();
+        boolean porMes = a.periodo().getAgrupacion() == PeriodoGrafico.Agrupacion.MES;
+        int n = serie.size();
+        graficoBarras.setSpacing(porMes ? 18 : n > 20 ? 4 : n > 10 ? 8 : 14);
+
+        List<Graficos.Barra> barras = new ArrayList<>();
+        for (int i = 0; i < n; i++) {
+            PuntoSerie p = serie.get(i);
+            boolean actual = i == n - 1;
+            String etiqueta;
+            String encabezado;
+            if (porMes) {
+                etiqueta = capitalizar(p.fecha().getMonth().getDisplayName(TextStyle.SHORT, ES).replace(".", ""));
+                encabezado = capitalizar(p.fecha().format(MES_ANIO)) + (actual ? " (hasta hoy)" : "");
+            } else {
+                encabezado = capitalizar(p.fecha().format(DETALLE_DIA));
+                if (a.periodo() == PeriodoGrafico.ULTIMOS_7_DIAS) {
+                    etiqueta = actual ? "Hoy" : diaCorto(p.fecha());
+                } else {
+                    int dia = p.fecha().getDayOfMonth();
+                    // Con muchas barras solo se rotulan algunos días para que nada se encime.
+                    boolean rotular = n <= 16 || actual || dia == 1 || dia % 5 == 0 && n - 1 - i >= 2;
+                    etiqueta = rotular ? String.valueOf(dia) : "";
+                }
+            }
+            String detalle = encabezado + "\n" + Formato.moneda(p.monto()) + " · " + p.ventas()
+                    + (p.ventas() == 1 ? " venta" : " ventas");
+            barras.add(new Graficos.Barra(etiqueta, p.monto(), detalle, actual));
+        }
+        Graficos.dibujarBarras(graficoBarras, barras);
+    }
+
+    private void mostrarTop(List<ProductoVendido> top) {
+        lblTopPeriodo.setText(periodo.getEtiqueta());
+        Listas.ranking(listaTop, top, "Sin ventas en este periodo.\nAquí verá los productos que más salen.");
     }
 
     // ════════════════════════════════════════════════════════════
@@ -246,14 +322,14 @@ public class InicioController implements Refrescable {
         contenedorDona.getChildren().setAll(Graficos.dona(List.of(
                 new Graficos.Segmento(disponibles, "dona-ok"),
                 new Graficos.Segmento(bajos, "dona-bajo"),
-                new Graficos.Segmento(agotados, "dona-agotado")), 52, 12, centro));
+                new Graficos.Segmento(agotados, "dona-agotado")), 44, 10, centro));
     }
 
     private void mostrarAlertas(List<Producto> stockBajo) {
         lblConteoAlertas.setText(String.valueOf(stockBajo.size()));
         listaAlertas.getChildren().clear();
         if (stockBajo.isEmpty()) {
-            listaAlertas.getChildren().add(estadoVacio(Iconos.CHEQUE, "icono-ok",
+            listaAlertas.getChildren().add(Listas.estadoVacio(Iconos.CHEQUE, "icono-ok",
                     "Todo en orden: ningún producto está por debajo del mínimo."));
             return;
         }
@@ -309,15 +385,6 @@ public class InicioController implements Refrescable {
             circulo.getStyleClass().add("icono-circulo-alerta");
         }
         return circulo;
-    }
-
-    private static VBox estadoVacio(String icono, String claseIcono, String mensaje) {
-        Label texto = new Label(mensaje);
-        texto.getStyleClass().add("hint");
-        texto.setWrapText(true);
-        VBox caja = new VBox(Iconos.crear(icono, claseIcono), texto);
-        caja.getStyleClass().add("estado-vacio");
-        return caja;
     }
 
     private static LocalDateTime leerFecha(Venta v) {

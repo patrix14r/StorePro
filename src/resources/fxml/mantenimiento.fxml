@@ -5,19 +5,17 @@
 <?import javafx.scene.layout.StackPane?>
 <?import javafx.scene.layout.VBox?>
 
-<!-- Mantenimiento: tres secciones (cada una con su propio controlador vía fx:include). -->
+<!-- Mantenimiento: dos secciones (cada una con su propio controlador vía fx:include). -->
 <VBox xmlns="http://javafx.com/javafx" xmlns:fx="http://javafx.com/fxml"
       fx:controller="com.storepro.controller.MantenimientoController" spacing="16">
 
     <HBox styleClass="segmentado, secciones" maxWidth="-Infinity">
         <ToggleButton fx:id="tglProductos" text="Productos" styleClass="segmento"/>
         <ToggleButton fx:id="tglCategorias" text="Categorías" styleClass="segmento"/>
-        <ToggleButton fx:id="tglHistorial" text="Historial de ventas" styleClass="segmento"/>
     </HBox>
 
     <StackPane VBox.vgrow="ALWAYS">
         <fx:include fx:id="productos" source="mant-productos.fxml"/>
         <fx:include fx:id="categorias" source="mant-categorias.fxml"/>
-        <fx:include fx:id="historial" source="mant-historial.fxml"/>
     </StackPane>
 </VBox>

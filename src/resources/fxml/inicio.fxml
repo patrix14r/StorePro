@@ -4,90 +4,133 @@
 <?import javafx.scene.control.Button?>
 <?import javafx.scene.control.Label?>
 <?import javafx.scene.control.ScrollPane?>
+<?import javafx.scene.control.ToggleButton?>
 <?import javafx.scene.layout.HBox?>
 <?import javafx.scene.layout.Region?>
 <?import javafx.scene.layout.StackPane?>
 <?import javafx.scene.layout.VBox?>
 <?import javafx.scene.shape.SVGPath?>
 
-<!-- maxHeight: en pantalla completa el panel conserva sus proporciones en vez de estirarse. -->
+<!-- maxHeight: en pantalla completa el panel crece hasta un tope y conserva sus proporciones. -->
 <HBox xmlns="http://javafx.com/javafx" xmlns:fx="http://javafx.com/fxml"
-      fx:controller="com.storepro.controller.InicioController" spacing="20" maxHeight="720">
+      fx:controller="com.storepro.controller.InicioController" spacing="20" maxHeight="880">
 
     <!-- ═══ Columna principal ═══ -->
-    <VBox spacing="20" HBox.hgrow="ALWAYS" minWidth="0">
+    <VBox fx:id="columnaPrincipal" spacing="20" HBox.hgrow="ALWAYS" minWidth="0">
 
-        <!-- Ventas del día + barras de la semana -->
-        <VBox styleClass="card" spacing="18" VBox.vgrow="ALWAYS">
-            <VBox spacing="6">
-                <Label text="Ventas de hoy" styleClass="hero-etiqueta"/>
-                <HBox alignment="CENTER_LEFT" spacing="14">
-                    <Label fx:id="lblMontoHoy" text="S/ 0.00" styleClass="hero-monto" minWidth="-Infinity"/>
-                    <Label fx:id="lblComparativa" text="" styleClass="chip, chip-neutro" minWidth="-Infinity"/>
-                </HBox>
-            </VBox>
-
-            <HBox spacing="18" alignment="CENTER_LEFT">
-                <VBox spacing="2">
-                    <Label text="Ventas registradas" styleClass="metric-label"/>
-                    <Label fx:id="lblVentasHoy" text="0" styleClass="metric-value"/>
+        <!-- Ventas de hoy + rendimiento del periodo -->
+        <!-- maxHeight = prefHeight: la tarjeta crece hasta que las barras llegan a su tope;
+             el espacio que sobra en pantalla completa pasa a la fila de abajo. -->
+        <VBox styleClass="card" spacing="10" VBox.vgrow="ALWAYS" maxHeight="-Infinity">
+            <!-- Ventas de hoy: el monto manda; los tres datos de apoyo van a la derecha. -->
+            <HBox alignment="CENTER_LEFT" spacing="20">
+                <VBox spacing="4" minWidth="-Infinity">
+                    <Label text="Ventas de hoy" styleClass="hero-etiqueta"/>
+                    <HBox alignment="CENTER_LEFT" spacing="12">
+                        <Label fx:id="lblMontoHoy" text="S/ 0.00" styleClass="hero-monto" minWidth="-Infinity"/>
+                        <Label fx:id="lblComparativa" text="" styleClass="chip, chip-neutro" minWidth="-Infinity"/>
+                    </HBox>
                 </VBox>
-                <Region styleClass="separador-vertical" prefHeight="32"/>
-                <VBox spacing="2">
-                    <Label text="Ticket promedio" styleClass="metric-label"/>
-                    <Label fx:id="lblTicketPromedio" text="S/ 0.00" styleClass="metric-value"/>
-                </VBox>
-                <Region styleClass="separador-vertical" prefHeight="32"/>
-                <VBox spacing="2">
-                    <Label text="Ayer" styleClass="metric-label"/>
-                    <Label fx:id="lblMontoAyer" text="S/ 0.00" styleClass="metric-value"/>
+                <Region HBox.hgrow="ALWAYS"/>
+                <VBox styleClass="apoyo" minWidth="150" prefWidth="210">
+                    <HBox styleClass="apoyo-fila">
+                        <Label text="Ventas registradas" styleClass="metric-label" minWidth="0"/>
+                        <Region HBox.hgrow="ALWAYS"/>
+                        <Label fx:id="lblVentasHoy" text="0" styleClass="apoyo-valor" minWidth="-Infinity"/>
+                    </HBox>
+                    <HBox styleClass="apoyo-fila">
+                        <Label text="Ticket promedio" styleClass="metric-label" minWidth="0"/>
+                        <Region HBox.hgrow="ALWAYS"/>
+                        <Label fx:id="lblTicketPromedio" text="S/ 0.00" styleClass="apoyo-valor" minWidth="-Infinity"/>
+                    </HBox>
+                    <HBox styleClass="apoyo-fila">
+                        <Label text="Ayer" styleClass="metric-label" minWidth="0"/>
+                        <Region HBox.hgrow="ALWAYS"/>
+                        <Label fx:id="lblMontoAyer" text="S/ 0.00" styleClass="apoyo-valor" minWidth="-Infinity"/>
+                    </HBox>
                 </VBox>
             </HBox>
 
-            <!-- El aire sobrante va encima del título del gráfico, no dentro de las barras. -->
-            <Region VBox.vgrow="SOMETIMES" minHeight="0"/>
+            <Region styleClass="separador-horizontal"/>
 
-            <!-- maxHeight = prefHeight: las barras crecen hasta 240 px y luego se detienen. -->
-            <VBox spacing="12" VBox.vgrow="ALWAYS" maxHeight="-Infinity">
-                <HBox alignment="CENTER_LEFT" spacing="10">
-                    <Label text="Últimos 7 días" styleClass="card-title"/>
-                    <Region HBox.hgrow="ALWAYS"/>
-                    <Label fx:id="lblResumenSemana" text="" styleClass="hint"/>
+            <!-- Rendimiento del periodo: selector, métricas y barras -->
+            <HBox alignment="CENTER_LEFT" spacing="12">
+                <VBox spacing="1" minWidth="0" HBox.hgrow="ALWAYS">
+                    <Label text="Rendimiento" styleClass="card-title"/>
+                    <Label fx:id="lblRangoPeriodo" text="" styleClass="hint"/>
+                </VBox>
+                <HBox styleClass="segmentado, secciones" minWidth="-Infinity">
+                    <ToggleButton fx:id="tgl7Dias" text="7 días" styleClass="segmento"/>
+                    <ToggleButton fx:id="tglMes" text="Este mes" styleClass="segmento"/>
+                    <ToggleButton fx:id="tgl6Meses" text="6 meses" styleClass="segmento"/>
                 </HBox>
-                <HBox fx:id="graficoBarras" spacing="14" VBox.vgrow="ALWAYS"
-                      minHeight="110" prefHeight="240" maxHeight="240"/>
-            </VBox>
+            </HBox>
+
+            <HBox styleClass="kpi-fila">
+                <VBox styleClass="kpi" HBox.hgrow="ALWAYS" minWidth="0">
+                    <Label text="Vendido" styleClass="metric-label"/>
+                    <Label fx:id="lblVendidoPeriodo" text="S/ 0.00" styleClass="kpi-valor"/>
+                    <Label fx:id="lblTicketsPeriodo" text="" styleClass="metric-hint"/>
+                </VBox>
+                <VBox styleClass="kpi" HBox.hgrow="ALWAYS" minWidth="0">
+                    <Label text="Ganancia neta estimada" styleClass="metric-label"/>
+                    <Label fx:id="lblGananciaPeriodo" text="S/ 0.00" styleClass="kpi-valor"/>
+                    <Label fx:id="lblMargenPeriodo" text="" styleClass="metric-hint"/>
+                </VBox>
+                <VBox styleClass="kpi, kpi-ultimo" HBox.hgrow="ALWAYS" minWidth="0">
+                    <Label text="Compras a proveedores" styleClass="metric-label"/>
+                    <Label fx:id="lblComprasPeriodo" text="S/ 0.00" styleClass="kpi-valor"/>
+                    <Label fx:id="lblNumeroCompras" text="" styleClass="metric-hint"/>
+                </VBox>
+            </HBox>
+
+            <!-- Las barras miden entre 96 y 240 px: nunca se estiran más allá del tope. -->
+            <HBox fx:id="graficoBarras" spacing="14" VBox.vgrow="ALWAYS"
+                  minHeight="96" prefHeight="240" maxHeight="240"/>
         </VBox>
 
-        <!-- Estado del inventario -->
-        <HBox styleClass="card" spacing="24" alignment="CENTER_LEFT">
-            <StackPane fx:id="contenedorDona" minWidth="128" minHeight="128"/>
-            <VBox spacing="10" HBox.hgrow="ALWAYS">
-                <Label text="Estado del inventario" styleClass="card-title"/>
+        <!-- Inventario + Top 5 del periodo: en pantalla completa toman el alto que sobra
+             (las filas del ranking se reparten ese alto en lugar de dejar un hueco). -->
+        <HBox spacing="20" VBox.vgrow="ALWAYS">
+            <HBox styleClass="card" spacing="18" alignment="CENTER_LEFT" HBox.hgrow="ALWAYS" minWidth="0"
+                  prefWidth="100">
+                <StackPane fx:id="contenedorDona" minWidth="104" minHeight="104"/>
+                <VBox spacing="7" HBox.hgrow="ALWAYS" minWidth="0" alignment="CENTER_LEFT">
+                    <Label text="Estado del inventario" styleClass="card-title"/>
+                    <HBox alignment="CENTER_LEFT" spacing="8">
+                        <Region styleClass="leyenda-punto, punto-ok"/>
+                        <Label text="Disponible" styleClass="leyenda-texto"/>
+                        <Region HBox.hgrow="ALWAYS"/>
+                        <Label fx:id="lblDisponibles" text="0" styleClass="leyenda-valor" minWidth="-Infinity"/>
+                    </HBox>
+                    <HBox alignment="CENTER_LEFT" spacing="8">
+                        <Region styleClass="leyenda-punto, punto-bajo"/>
+                        <Label fx:id="lblLeyendaBajo" text="Stock bajo" styleClass="leyenda-texto"/>
+                        <Region HBox.hgrow="ALWAYS"/>
+                        <Label fx:id="lblBajos" text="0" styleClass="leyenda-valor" minWidth="-Infinity"/>
+                    </HBox>
+                    <HBox alignment="CENTER_LEFT" spacing="8">
+                        <Region styleClass="leyenda-punto, punto-agotado"/>
+                        <Label text="Agotado" styleClass="leyenda-texto"/>
+                        <Region HBox.hgrow="ALWAYS"/>
+                        <Label fx:id="lblAgotados" text="0" styleClass="leyenda-valor" minWidth="-Infinity"/>
+                    </HBox>
+                    <HBox alignment="CENTER_LEFT" spacing="8" styleClass="leyenda-total">
+                        <Label text="Valor a costo" styleClass="leyenda-texto"/>
+                        <Region HBox.hgrow="ALWAYS"/>
+                        <Label fx:id="lblValorInventario" text="S/ 0.00" styleClass="leyenda-valor"
+                               minWidth="-Infinity"/>
+                    </HBox>
+                </VBox>
+            </HBox>
+
+            <VBox styleClass="card" spacing="6" HBox.hgrow="ALWAYS" minWidth="0" prefWidth="100">
                 <HBox alignment="CENTER_LEFT" spacing="8">
-                    <Region styleClass="leyenda-punto, punto-ok"/>
-                    <Label text="Disponible" styleClass="leyenda-texto"/>
+                    <Label text="Más vendidos" styleClass="card-title"/>
                     <Region HBox.hgrow="ALWAYS"/>
-                    <Label fx:id="lblDisponibles" text="0" styleClass="leyenda-valor"/>
+                    <Label fx:id="lblTopPeriodo" text="" styleClass="hint"/>
                 </HBox>
-                <HBox alignment="CENTER_LEFT" spacing="8">
-                    <Region styleClass="leyenda-punto, punto-bajo"/>
-                    <Label fx:id="lblLeyendaBajo" text="Stock bajo" styleClass="leyenda-texto"/>
-                    <Region HBox.hgrow="ALWAYS"/>
-                    <Label fx:id="lblBajos" text="0" styleClass="leyenda-valor"/>
-                </HBox>
-                <HBox alignment="CENTER_LEFT" spacing="8">
-                    <Region styleClass="leyenda-punto, punto-agotado"/>
-                    <Label text="Agotado" styleClass="leyenda-texto"/>
-                    <Region HBox.hgrow="ALWAYS"/>
-                    <Label fx:id="lblAgotados" text="0" styleClass="leyenda-valor"/>
-                </HBox>
-            </VBox>
-            <Region styleClass="separador-vertical" prefHeight="96"/>
-            <VBox spacing="2" minWidth="-Infinity">
-                <Label text="Valor del inventario" styleClass="metric-label"/>
-                <Label fx:id="lblValorInventario" text="S/ 0.00" styleClass="dona-total"/>
-                <Label text="A precio de costo" styleClass="metric-hint"/>
+                <VBox fx:id="listaTop" VBox.vgrow="ALWAYS"/>
             </VBox>
         </HBox>
     </VBox>

@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.scene.control.ToggleButton?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.StackPane?>
+<?import javafx.scene.layout.VBox?>
+
+<!-- Reportes (solo Administrador): historial de ventas y cierre de caja, cada uno con su controlador. -->
+<VBox xmlns="http://javafx.com/javafx" xmlns:fx="http://javafx.com/fxml"
+      fx:controller="com.storepro.controller.ReportesController" spacing="16">
+
+    <HBox styleClass="segmentado, secciones" maxWidth="-Infinity">
+        <ToggleButton fx:id="tglHistorial" text="Historial de ventas" styleClass="segmento"/>
+        <ToggleButton fx:id="tglCierre" text="Cierre de caja" styleClass="segmento"/>
+    </HBox>
+
+    <StackPane VBox.vgrow="ALWAYS">
+        <fx:include fx:id="historial" source="rep-historial.fxml"/>
+        <fx:include fx:id="cierre" source="rep-cierre.fxml"/>
+    </StackPane>
+</VBox>

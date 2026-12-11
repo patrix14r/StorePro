@@ -70,6 +70,10 @@
                         maxWidth="Infinity">
                     <graphic><StackPane styleClass="icono-caja"><SVGPath styleClass="icono"><content><Iconos fx:constant="CLIENTE"/></content></SVGPath></StackPane></graphic>
                 </Button>
+                <Button fx:id="btnReportes" text="Reportes" onAction="#irReportes" styleClass="nav-button"
+                        maxWidth="Infinity">
+                    <graphic><StackPane styleClass="icono-caja"><SVGPath styleClass="icono"><content><Iconos fx:constant="REPORTES"/></content></SVGPath></StackPane></graphic>
+                </Button>
                 <Button fx:id="btnMantenimiento" text="Mantenimiento" onAction="#irMantenimiento"
                         styleClass="nav-button" maxWidth="Infinity">
                     <graphic><StackPane styleClass="icono-caja"><SVGPath styleClass="icono"><content><Iconos fx:constant="MANTENIMIENTO"/></content></SVGPath></StackPane></graphic>

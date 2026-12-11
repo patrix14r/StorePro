@@ -10,13 +10,14 @@ Sistema de **punto de venta (POS) de escritorio** para bodegas y minimarkets, de
 
 | Módulo | Qué hace |
 |---|---|
-| **Panel principal** | Tarjetas de métricas (total de productos, alertas de stock bajo, ventas del día, valor del inventario) y lista de productos por reponer. |
+| **Panel principal** | Ventas de hoy frente a ayer; rendimiento con selector de periodo (**7 días**, **este mes** por día, **6 meses** por mes) con lo vendido, la **ganancia neta estimada** (venta − costo histórico de lo vendido), las **compras a proveedores** y el **Top 5** de productos; estado del inventario, alertas de stock y últimas ventas. |
 | **Inventario** | Catálogo con búsqueda en tiempo real y resaltado de stock bajo o agotado. |
 | **Caja** | Carrito de venta, búsqueda o registro de clientes por DNI, validación de stock acumulado y cobro transaccional. |
 | **Compras** | Órdenes a proveedor, consulta de **qué proveedores venden cada producto** con su precio referencial, y alta rápida de proveedores. |
 | **Proveedores** | CRUD de proveedores (RUC de 11 dígitos), su catálogo de productos con precio referencial y la consulta inversa «¿quién vende este producto?». |
 | **Clientes** | CRUD de clientes con DNI (8) o RUC (11); «Público General» protegido y clientes con ventas no eliminables. |
-| **Mantenimiento** | Productos (alta, edición y baja con confirmación), categorías (crear, renombrar y eliminar sin duplicados) e historial de ventas con anulación (devuelve el stock). |
+| **Reportes** | **Historial de ventas** con filtros combinables (rango de fechas, cliente / documento / N° y estado Activas / Anuladas), detalle de productos y anulación transaccional; **Cierre de caja** diario o mensual (total vendido, tickets, ticket promedio, anuladas, compras, ganancia bruta estimada y desglose por cajero). |
+| **Mantenimiento** | Productos (alta, edición y baja con confirmación) y categorías (crear, renombrar y eliminar sin duplicados). |
 | **Empleados** | CRUD de usuarios con protección de cuentas críticas. |
 
 ### Seguridad y robustez
@@ -26,6 +27,8 @@ Sistema de **punto de venta (POS) de escritorio** para bodegas y minimarkets, de
 - **Cuentas protegidas**: no se puede eliminar ni degradar al Administrador principal (`id = 1`), ni eliminar la propia cuenta con sesión activa.
 - **Integridad de datos**: restricciones `CHECK` en MySQL (precios > 0, stock ≥ 0, DNI/RUC/teléfono con formato), validaciones en los procedimientos almacenados y `TextFormatter` en la UI.
 - **Transacciones ACID** en ventas, compras y anulaciones. El descuento de stock es atómico (`UPDATE … WHERE stock >= ?`): dos cajas no pueden vender el mismo stock.
+- **Ventas inmutables**: una venta no se borra, se **anula** (estado, fecha y usuario) y su stock vuelve en la misma transacción; dos anulaciones simultáneas no devuelven el stock dos veces. Triggers impiden borrar ventas o modificar una anulada.
+- **Ganancia con costo histórico**: cada línea de venta guarda el precio de compra del momento (`detalle_ventas.costo_unitario`), así los reportes no cambian si luego se edita el costo del producto.
 - **Sin fugas JDBC**: todas las conexiones y sentencias se cierran con `try-with-resources`.
 - Bloqueo temporal del login tras 3 intentos fallidos.
 
@@ -167,7 +170,7 @@ Cliente genérico: **Público General** (se usa cuando no se ingresa DNI). Ejemp
 - Cantidades, precio de venta y precio de costo deben ser **> 0**. El stock nunca puede ser **< 0**.
 - Una venta no puede superar el stock disponible, contando lo que ya está en el carrito.
 - En Compras, el producto debe existir en la BD antes de agregarse. Cada compra actualiza el precio referencial del proveedor.
-- Anular una venta devuelve el stock en la misma transacción.
+- Anular una venta devuelve el stock en la misma transacción; la venta queda como «Anulada» y no suma en reportes.
 - DNI: 8 dígitos · RUC: 11 dígitos · Teléfono: 9 dígitos (opcional). Un cliente puede tener DNI o RUC.
 - Categorías únicas sin distinguir mayúsculas, tildes ni espacios; una categoría con productos no se elimina.
 - Productos, clientes y proveedores con historial (ventas o compras) no se eliminan. «Público General» no se modifica ni se elimina (también lo impiden triggers en MySQL).

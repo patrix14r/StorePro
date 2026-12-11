@@ -16,6 +16,8 @@ import javafx.scene.control.ToggleGroup;
 import javafx.scene.control.cell.PropertyValueFactory;
 import javafx.util.StringConverter;
 
+import java.util.function.Consumer;
+
 /**
  * Configuración compartida de tablas de productos (antes duplicada en Inventario,
  * Caja, Compras y Mantenimiento), combos de productos y pestañas de sección.
@@ -79,6 +81,27 @@ final class TablaUtil {
             }
         });
         grupo.selectToggle(pestanas[0]);
+    }
+
+    /**
+     * Control segmentado que siempre tiene una opción marcada (selector de periodo, tipo de
+     * cierre, estado). Marca la primera y llama a {@code alCambiar} cada vez que cambia la
+     * opción (no al marcar la inicial).
+     */
+    static ToggleGroup selector(Consumer<ToggleButton> alCambiar, ToggleButton... opciones) {
+        ToggleGroup grupo = new ToggleGroup();
+        for (ToggleButton t : opciones) {
+            t.setToggleGroup(grupo);
+        }
+        grupo.selectToggle(opciones[0]);
+        grupo.selectedToggleProperty().addListener((o, anterior, nueva) -> {
+            if (nueva == null) {
+                grupo.selectToggle(anterior);
+                return;
+            }
+            alCambiar.accept((ToggleButton) nueva);
+        });
+        return grupo;
     }
 
     /** Pipeline ObservableList → FilteredList → SortedList → TableView. */

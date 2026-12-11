@@ -94,6 +94,15 @@ public final class Iconos {
     public static final String MAS =
             "M5 12h14 M12 5v14";
 
+    public static final String REPORTES =
+            "M3 3v16a2 2 0 0 0 2 2h16 M18 17V9 M13 17V5 M8 17v-3";
+
+    public static final String CALENDARIO =
+            "M8 2v4 M16 2v4 M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z M3 10h18";
+
+    public static final String ANULAR =
+            "M22 12a10 10 0 1 1-20 0a10 10 0 1 1 20 0z M15 9l-6 6 M9 9l6 6";
+
     /** Crea un ícono con la clase CSS {@code icono} y, opcionalmente, clases adicionales. */
     public static SVGPath crear(String contenido, String... clases) {
         SVGPath p = new SVGPath();

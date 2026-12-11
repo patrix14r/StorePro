@@ -3,13 +3,17 @@ package com.storepro.service;
 import com.storepro.dao.StockInsuficienteException;
 import com.storepro.dao.VentaDAO;
 import com.storepro.model.DetalleVenta;
+import com.storepro.model.FiltroVentas;
 import com.storepro.model.Producto;
+import com.storepro.model.RangoFechas;
 import com.storepro.model.Usuario;
 import com.storepro.model.Venta;
 import com.storepro.util.SesionUsuario;
 import com.storepro.util.Validacion;
 
 import java.sql.SQLException;
+import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -90,17 +94,75 @@ public class VentaService {
         }
     }
 
-    public List<Venta> listarVentas() {
-        return Datos.ejecutar("Error al listar el historial de ventas", dao::listarVentas);
+    /** Tope de filas del historial; con más resultados se pide acotar los filtros. */
+    public static final int LIMITE_HISTORIAL = 500;
+    /** Rango máximo de una búsqueda del historial (en días). */
+    public static final int MAX_DIAS_HISTORIAL = 366;
+
+    /**
+     * Historial con filtros combinables (solo Administrador): rango de fechas, cliente o
+     * documento (también N° de venta) y estado. Devuelve como máximo {@link #LIMITE_HISTORIAL} filas.
+     */
+    public List<Venta> buscarVentas(FiltroVentas filtro) {
+        SesionUsuario.requerirAdmin();
+        FiltroVentas f = validarFiltro(filtro, LocalDate.now());
+        return Datos.ejecutar("Error al consultar el historial de ventas", () -> dao.buscarVentas(
+                f.rango().inicio(), f.rango().fin(), f.texto(), f.estado(), LIMITE_HISTORIAL));
     }
 
-    /** Anula una venta y devuelve el stock (solo Administrador). */
-    public void anularVenta(int idVenta) {
+    /** Últimas ventas registradas (Panel principal, solo Administrador). */
+    public List<Venta> ultimasVentas(int cantidad) {
         SesionUsuario.requerirAdmin();
-        boolean ok = Datos.ejecutar("No se pudo anular la venta", () -> dao.anularVenta(idVenta));
-        if (!ok) {
-            throw new NegocioException("La venta N° " + idVenta + " no existe o ya fue anulada.");
+        int limite = Math.clamp(cantidad, 1, 50);
+        return Datos.ejecutar("Error al listar las últimas ventas", () -> dao.ultimasVentas(limite));
+    }
+
+    /** Productos de una venta: cantidad, precio unitario y subtotal (solo Administrador). */
+    public List<DetalleVenta> detalleVenta(int idVenta) {
+        SesionUsuario.requerirAdmin();
+        return Datos.ejecutar("Error al cargar el detalle de la venta", () -> dao.listarDetalle(idVenta));
+    }
+
+    /**
+     * Anula una venta activa y devuelve su stock en una sola transacción (solo Administrador).
+     * La venta queda en el historial como "Anulada", con la fecha y el usuario que la anuló.
+     */
+    public void anularVenta(int idVenta) {
+        Usuario admin = SesionUsuario.requerirAdmin();
+        Venta venta = Datos.ejecutar("No se pudo anular la venta", () -> dao.buscarPorId(idVenta))
+                .orElseThrow(() -> new NegocioException("La venta N° " + idVenta + " no existe."));
+        if (venta.esAnulada()) {
+            throw new NegocioException("La venta N° " + idVenta + " ya fue anulada"
+                    + (venta.getAnuladaEn() == null ? "." : " el " + venta.getAnuladaEn() + "."));
         }
+        boolean ok = Datos.ejecutar("No se pudo anular la venta",
+                () -> dao.anularVenta(idVenta, admin.getIdUsuario()));
+        if (!ok) {
+            // Otro administrador la anuló entre la verificación y la transacción.
+            throw new NegocioException("La venta N° " + idVenta + " ya fue anulada por otro usuario.");
+        }
+    }
+
+    /**
+     * Normaliza y valida los filtros del historial: rango completo, sin fechas futuras ni
+     * invertidas y de hasta {@link #MAX_DIAS_HISTORIAL} días; texto con espacios normalizados.
+     */
+    public static FiltroVentas validarFiltro(FiltroVentas filtro, LocalDate hoy) {
+        if (filtro == null || filtro.rango() == null) {
+            throw new NegocioException("Indique el rango de fechas (Desde y Hasta).");
+        }
+        RangoFechas r = filtro.rango();
+        if (r.desde().isAfter(hoy)) {
+            throw new NegocioException("La fecha «Desde» no puede ser posterior a hoy.");
+        }
+        if (ChronoUnit.DAYS.between(r.desde(), r.hasta()) >= MAX_DIAS_HISTORIAL) {
+            throw new NegocioException("El rango de fechas no puede superar un año. Acote las fechas.");
+        }
+        String texto = Validacion.normalizarEspacios(filtro.texto());
+        if (texto.length() > 100) {
+            throw new NegocioException("El texto de búsqueda es demasiado largo.");
+        }
+        return new FiltroVentas(r, texto, filtro.estado());
     }
 
     private int cantidadEnCarrito(List<DetalleVenta> carrito, int idProducto) {

@@ -15,6 +15,7 @@ import javafx.scene.shape.Arc;
 import javafx.scene.shape.ArcType;
 import javafx.scene.shape.Circle;
 import javafx.scene.shape.StrokeLineCap;
+import javafx.util.Duration;
 
 import java.util.List;
 
@@ -42,7 +43,12 @@ final class Graficos {
     record Segmento(double valor, String claseCss) {
     }
 
-    /** Dibuja barras verticales redondeadas, proporcionales al valor máximo de la serie. */
+    /**
+     * Dibuja barras verticales redondeadas, proporcionales al valor máximo de la serie.
+     * Todas las columnas miden lo mismo (aunque solo algunas lleven etiqueta) y la
+     * etiqueta puede desbordar su columna centrada, así entran hasta 31 barras.
+     * Una etiqueta vacía no se muestra.
+     */
     static void dibujarBarras(HBox contenedor, List<Barra> barras) {
         contenedor.getChildren().clear();
         double maximo = barras.stream().mapToDouble(Barra::valor).max().orElse(0);
@@ -56,25 +62,32 @@ final class Graficos {
                 barra.getStyleClass().add("grafico-barra-activa");
             }
             barra.setMinHeight(ALTURA_MINIMA_BARRA);
+            barra.setMinWidth(0);
             barra.setMaxWidth(ANCHO_MAXIMO_BARRA);
 
             StackPane area = new StackPane(barra);
             area.setAlignment(Pos.BOTTOM_CENTER);
             area.setMinHeight(0);
             area.setPrefHeight(0);
+            area.setMinWidth(0);
             barra.maxHeightProperty().bind(
                     Bindings.max(ALTURA_MINIMA_BARRA, area.heightProperty().multiply(proporcion)));
 
             Label eje = new Label(b.etiqueta());
             eje.getStyleClass().add(b.destacada() ? "grafico-eje-activo" : "grafico-eje");
+            eje.setMinWidth(Region.USE_PREF_SIZE);
 
             VBox columna = new VBox(8, area, eje);
             columna.getStyleClass().add("grafico-columna");
             columna.setAlignment(Pos.BOTTOM_CENTER);
+            columna.setMinWidth(0);
+            columna.setPrefWidth(0);
             columna.setMaxWidth(Double.MAX_VALUE);
             VBox.setVgrow(area, Priority.ALWAYS);
             HBox.setHgrow(columna, Priority.ALWAYS);
-            Tooltip.install(columna, new Tooltip(b.detalle()));
+            Tooltip tip = new Tooltip(b.detalle());
+            tip.setShowDelay(Duration.millis(150));
+            Tooltip.install(columna, tip);
 
             contenedor.getChildren().add(columna);
         }

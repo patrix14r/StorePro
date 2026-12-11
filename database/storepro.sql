@@ -23,6 +23,7 @@ SET NAMES utf8mb4;
 DROP VIEW IF EXISTS vw_proveedores_por_producto;
 DROP PROCEDURE IF EXISTS sp_actualizar_producto;
 DROP PROCEDURE IF EXISTS sp_agregar_stock;
+DROP PROCEDURE IF EXISTS sp_demo_historial;
 
 DROP TABLE IF EXISTS detalle_compras;
 DROP TABLE IF EXISTS compras;
@@ -128,21 +129,35 @@ CREATE TABLE proveedor_producto (
 CREATE INDEX ix_pp_producto ON proveedor_producto (id_producto);
 
 -- 7. Ventas (cabecera)
+--    Una venta nunca se borra: al anularla pasa a estado 'Anulada' (con fecha y usuario
+--    que la anuló) y su stock se devuelve en la misma transacción (VentaDAO.anularVenta).
 CREATE TABLE ventas (
-    id_venta   INT           NOT NULL AUTO_INCREMENT,
-    id_cliente INT           NOT NULL DEFAULT 1,
-    id_usuario INT           NOT NULL,
-    fecha      DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    total      DECIMAL(10,2) NOT NULL,
+    id_venta         INT           NOT NULL AUTO_INCREMENT,
+    id_cliente       INT           NOT NULL DEFAULT 1,
+    id_usuario       INT           NOT NULL,
+    fecha            DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    total            DECIMAL(10,2) NOT NULL,
+    estado           VARCHAR(10)   NOT NULL DEFAULT 'Activa',
+    anulada_en       DATETIME      NULL,
+    id_usuario_anula INT           NULL,
     CONSTRAINT pk_ventas PRIMARY KEY (id_venta),
     CONSTRAINT fk_ventas_cliente FOREIGN KEY (id_cliente) REFERENCES clientes (id_cliente),
     CONSTRAINT fk_ventas_usuario FOREIGN KEY (id_usuario) REFERENCES usuarios (id_usuario),
-    CONSTRAINT ck_ventas_total CHECK (total > 0)
+    CONSTRAINT fk_ventas_usuario_anula FOREIGN KEY (id_usuario_anula) REFERENCES usuarios (id_usuario),
+    CONSTRAINT ck_ventas_total CHECK (total > 0),
+    CONSTRAINT ck_ventas_estado CHECK (estado IN ('Activa', 'Anulada')),
+    -- Una venta activa no tiene datos de anulación; una anulada siempre los tiene.
+    CONSTRAINT ck_ventas_anulacion CHECK (
+        (estado = 'Activa'  AND anulada_en IS NULL     AND id_usuario_anula IS NULL) OR
+        (estado = 'Anulada' AND anulada_en IS NOT NULL AND id_usuario_anula IS NOT NULL))
 ) ENGINE = InnoDB;
 
-CREATE INDEX ix_ventas_fecha ON ventas (fecha);
+-- Los reportes filtran por rango de fechas (y casi siempre por estado).
+CREATE INDEX ix_ventas_fecha ON ventas (fecha, estado);
 
 -- 8. Detalle de ventas
+--    costo_unitario guarda el precio de compra del producto en el momento de la venta:
+--    la ganancia estimada de un periodo no cambia si luego se edita el costo del producto.
 CREATE TABLE detalle_ventas (
     id_detalle_venta INT           NOT NULL AUTO_INCREMENT,
     id_venta         INT           NOT NULL,
@@ -150,12 +165,14 @@ CREATE TABLE detalle_ventas (
     cantidad         INT           NOT NULL,
     precio_unitario  DECIMAL(10,2) NOT NULL,
     subtotal         DECIMAL(10,2) NOT NULL,
+    costo_unitario   DECIMAL(10,2) NOT NULL,
     CONSTRAINT pk_detalle_ventas PRIMARY KEY (id_detalle_venta),
     CONSTRAINT fk_dv_venta    FOREIGN KEY (id_venta)    REFERENCES ventas (id_venta),
     CONSTRAINT fk_dv_producto FOREIGN KEY (id_producto) REFERENCES productos (id_producto),
     CONSTRAINT ck_dv_cantidad CHECK (cantidad > 0),
     CONSTRAINT ck_dv_precio   CHECK (precio_unitario > 0),
-    CONSTRAINT ck_dv_subtotal CHECK (subtotal > 0)
+    CONSTRAINT ck_dv_subtotal CHECK (subtotal > 0),
+    CONSTRAINT ck_dv_costo    CHECK (costo_unitario > 0)
 ) ENGINE = InnoDB;
 
 -- 9. Compras a proveedores (cabecera)
@@ -170,6 +187,8 @@ CREATE TABLE compras (
     CONSTRAINT fk_compras_usuario   FOREIGN KEY (id_usuario)   REFERENCES usuarios (id_usuario),
     CONSTRAINT ck_compras_total CHECK (total > 0)
 ) ENGINE = InnoDB;
+
+CREATE INDEX ix_compras_fecha ON compras (fecha);
 
 -- 10. Detalle de compras
 CREATE TABLE detalle_compras (
@@ -208,6 +227,24 @@ FOR EACH ROW
 BEGIN
     IF OLD.id_cliente = 1 THEN
         SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'El cliente Público General está protegido y no puede eliminarse.';
+    END IF;
+END //
+
+-- Las ventas no se eliminan (se anulan) y una venta anulada ya no cambia:
+-- así el historial y los cierres de caja no pueden alterarse después.
+CREATE TRIGGER trg_ventas_proteger_eliminacion
+BEFORE DELETE ON ventas
+FOR EACH ROW
+BEGIN
+    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Las ventas no se eliminan: anúlela desde el historial.';
+END //
+
+CREATE TRIGGER trg_ventas_proteger_anulada
+BEFORE UPDATE ON ventas
+FOR EACH ROW
+BEGIN
+    IF OLD.estado = 'Anulada' THEN
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'La venta ya fue anulada y no puede modificarse.';
     END IF;
 END //
 
@@ -344,13 +381,114 @@ INSERT INTO proveedor_producto (id_proveedor, id_producto, precio_referencial) V
 (4, 110, 4.40), (4, 115, 6.30), (4, 117, 1.45), (4, 118, 0.58), (4, 119, 2.90),
 (4, 120, 1.95), (4, 121, 1.15), (4, 122, 1.75), (4, 100, 8.60), (4, 101, 5.10);
 
--- Ventas de ejemplo (historial). El stock sembrado arriba ya refleja estas ventas.
-INSERT INTO ventas (id_venta, id_cliente, id_usuario, fecha, total) VALUES
-(1, 1, 2, NOW() - INTERVAL 1 DAY,      25.90),
-(2, 2, 2, NOW() - INTERVAL 2 HOUR,     21.60),
-(3, 1, 1, NOW() - INTERVAL 30 MINUTE,  13.30);
+-- ---------------------------------------------------------------------
+--  Historial de demostración: ~6 meses de ventas y compras con fechas
+--  relativas a hoy, para que el Panel (7 días / este mes / 6 meses), el
+--  Historial de ventas y el Cierre de caja muestren datos reales.
+--  Es determinista (sin RAND): ejecutar el script dos veces da lo mismo.
+--  El stock sembrado arriba es el stock ACTUAL; este historial no lo modifica.
+-- ---------------------------------------------------------------------
+DELIMITER //
 
-INSERT INTO detalle_ventas (id_venta, id_producto, cantidad, precio_unitario, subtotal) VALUES
-(1, 100, 1, 11.50, 11.50), (1, 103, 2, 4.20, 8.40), (1, 117, 2, 2.50, 5.00), (1, 118, 1, 1.00, 1.00),
-(2, 106, 2,  4.90,  9.80), (2, 107, 1, 3.80, 3.80), (2, 109, 1, 7.00, 7.00), (2, 118, 1, 1.00, 1.00),
-(3, 101, 1,  6.80,  6.80), (3, 104, 1, 6.50, 6.50);
+CREATE PROCEDURE sp_demo_historial()
+BEGIN
+    DECLARE v_dia      INT DEFAULT 182;
+    DECLARE v_tickets  INT;
+    DECLARE v_t        INT;
+    DECLARE v_lineas   INT;
+    DECLARE v_l        INT;
+    DECLARE v_semilla  INT;
+    DECLARE v_venta    INT;
+    DECLARE v_compra   INT;
+    DECLARE v_producto INT;
+    DECLARE v_cantidad INT;
+    DECLARE v_precio   DECIMAL(10,2);
+    DECLARE v_fecha    DATETIME;
+    DECLARE v_prov     INT;
+    DECLARE v_items    INT;
+
+    WHILE v_dia >= 1 DO
+        -- Más movimiento los fines de semana y una ligera tendencia creciente.
+        SET v_tickets = 3 + MOD(v_dia * 7, 4) + FLOOR((182 - v_dia) / 60)
+                      + IF(DAYOFWEEK(CURDATE() - INTERVAL v_dia DAY) IN (1, 7), 2, 0);
+        SET v_t = 1;
+        WHILE v_t <= v_tickets DO
+            SET v_semilla = v_dia * 31 + v_t * 17;
+            SET v_fecha = CURDATE() - INTERVAL v_dia DAY
+                        + INTERVAL (8 + MOD(v_semilla, 13)) HOUR
+                        + INTERVAL MOD(v_semilla * 7, 60) MINUTE;
+
+            INSERT INTO ventas (id_cliente, id_usuario, fecha, total)
+            VALUES (IF(MOD(v_semilla, 5) = 0, 2 + MOD(v_semilla, 4), 1),
+                    IF(MOD(v_semilla, 3) = 0, 1, 2), v_fecha, 0.01);
+            SET v_venta = LAST_INSERT_ID();
+
+            SET v_lineas = 1 + MOD(v_semilla, 4);
+            SET v_l = 1;
+            WHILE v_l <= v_lineas DO
+                SET v_producto = 100 + MOD(v_semilla + v_l * 5, 23);
+                SET v_cantidad = 1 + MOD(v_semilla + v_l, 3);
+                INSERT INTO detalle_ventas (id_venta, id_producto, cantidad, precio_unitario, subtotal, costo_unitario)
+                SELECT v_venta, id_producto, v_cantidad, precio_venta, precio_venta * v_cantidad, precio_compra
+                  FROM productos WHERE id_producto = v_producto;
+                SET v_l = v_l + 1;
+            END WHILE;
+
+            UPDATE ventas
+               SET total = (SELECT SUM(subtotal) FROM detalle_ventas WHERE id_venta = v_venta)
+             WHERE id_venta = v_venta;
+
+            -- Algunas ventas se anularon minutos después (el stock ya se devolvió).
+            IF MOD(v_semilla, 29) = 0 THEN
+                UPDATE ventas
+                   SET estado = 'Anulada', anulada_en = v_fecha + INTERVAL 12 MINUTE, id_usuario_anula = 1
+                 WHERE id_venta = v_venta;
+            END IF;
+            SET v_t = v_t + 1;
+        END WHILE;
+
+        -- Una compra a proveedor cada 6 días, rotando proveedores.
+        IF MOD(v_dia, 6) = 0 THEN
+            SET v_prov = 1 + MOD(v_dia / 6, 4);
+            INSERT INTO compras (id_proveedor, id_usuario, fecha, total)
+            VALUES (v_prov, 1, CURDATE() - INTERVAL v_dia DAY + INTERVAL 9 HOUR, 0.01);
+            SET v_compra = LAST_INSERT_ID();
+            SET v_items = 3 + MOD(v_dia, 3);
+            SET v_l = 0;
+            WHILE v_l < v_items DO
+                SET v_producto = NULL;
+                SELECT id_producto, precio_referencial INTO v_producto, v_precio
+                  FROM proveedor_producto WHERE id_proveedor = v_prov
+                 ORDER BY id_producto LIMIT 1 OFFSET v_l;
+                IF v_producto IS NOT NULL THEN
+                    SET v_cantidad = 12 * (1 + MOD(v_dia + v_l, 3));
+                    INSERT INTO detalle_compras (id_compra, id_producto, cantidad, precio_compra, subtotal)
+                    VALUES (v_compra, v_producto, v_cantidad, v_precio, v_precio * v_cantidad);
+                END IF;
+                SET v_l = v_l + 1;
+            END WHILE;
+            UPDATE compras
+               SET total = (SELECT SUM(subtotal) FROM detalle_compras WHERE id_compra = v_compra)
+             WHERE id_compra = v_compra;
+        END IF;
+
+        SET v_dia = v_dia - 1;
+    END WHILE;
+END //
+
+DELIMITER ;
+
+CALL sp_demo_historial();
+DROP PROCEDURE sp_demo_historial;
+
+-- Ventas de hoy (para la tarjeta "Ventas de hoy" del Panel).
+INSERT INTO ventas (id_cliente, id_usuario, fecha, total) VALUES (2, 2, NOW() - INTERVAL 2 HOUR, 21.60);
+SET @venta = LAST_INSERT_ID();
+INSERT INTO detalle_ventas (id_venta, id_producto, cantidad, precio_unitario, subtotal, costo_unitario) VALUES
+(@venta, 106, 2, 4.90, 9.80, 3.50), (@venta, 107, 1, 3.80, 3.80, 2.50),
+(@venta, 109, 1, 7.00, 7.00, 5.00), (@venta, 118, 1, 1.00, 1.00, 0.60);
+
+INSERT INTO ventas (id_cliente, id_usuario, fecha, total) VALUES (1, 1, NOW() - INTERVAL 30 MINUTE, 13.30);
+SET @venta = LAST_INSERT_ID();
+INSERT INTO detalle_ventas (id_venta, id_producto, cantidad, precio_unitario, subtotal, costo_unitario) VALUES
+(@venta, 101, 1, 6.80, 6.80, 5.00), (@venta, 104, 1, 6.50, 6.50, 4.50);

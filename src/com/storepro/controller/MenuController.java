@@ -45,7 +45,8 @@ public class MenuController {
         COMPRAS("compras.fxml", "Compras", "Ingreso de mercadería por proveedor", true),
         PROVEEDORES("proveedores.fxml", "Proveedores", "Proveedores, su catálogo y precios referenciales", true),
         CLIENTES("clientes.fxml", "Clientes", "Personas (DNI) y empresas (RUC) que compran en la tienda", true),
-        MANTENIMIENTO("mantenimiento.fxml", "Mantenimiento", "Productos, categorías e historial de ventas", true),
+        REPORTES("reportes.fxml", "Reportes", "Historial de ventas y cierre de caja", true),
+        MANTENIMIENTO("mantenimiento.fxml", "Mantenimiento", "Productos y categorías", true),
         EMPLEADOS("empleados.fxml", "Empleados", "Gestión de usuarios y roles", true);
 
         final String fxml;
@@ -73,6 +74,7 @@ public class MenuController {
     @FXML private Button btnCompras;
     @FXML private Button btnProveedores;
     @FXML private Button btnClientes;
+    @FXML private Button btnReportes;
     @FXML private Button btnMantenimiento;
     @FXML private Button btnEmpleados;
     @FXML private Label lblSeccionAdmin;
@@ -98,6 +100,7 @@ public class MenuController {
         botones.put(Vista.COMPRAS, btnCompras);
         botones.put(Vista.PROVEEDORES, btnProveedores);
         botones.put(Vista.CLIENTES, btnClientes);
+        botones.put(Vista.REPORTES, btnReportes);
         botones.put(Vista.MANTENIMIENTO, btnMantenimiento);
         botones.put(Vista.EMPLEADOS, btnEmpleados);
 
@@ -179,6 +182,7 @@ public class MenuController {
     @FXML private void irCompras() { navegar(Vista.COMPRAS); }
     @FXML private void irProveedores() { navegar(Vista.PROVEEDORES); }
     @FXML private void irClientes() { navegar(Vista.CLIENTES); }
+    @FXML private void irReportes() { navegar(Vista.REPORTES); }
     @FXML private void irMantenimiento() { navegar(Vista.MANTENIMIENTO); }
     @FXML private void irEmpleados() { navegar(Vista.EMPLEADOS); }
 
