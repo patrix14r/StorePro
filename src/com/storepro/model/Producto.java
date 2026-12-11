@@ -1,5 +1,7 @@
 package com.storepro.model;
 
+import java.util.Locale;
+
 public class Producto {
     private int idProducto;
     private String codigoBarras;
@@ -51,10 +53,10 @@ public class Producto {
         if (filtro == null || filtro.isBlank()) {
             return true;
         }
-        String f = filtro.toLowerCase().trim();
+        String f = filtro.toLowerCase(Locale.ROOT).trim();
         return String.valueOf(idProducto).contains(f)
-                || (codigoBarras != null && codigoBarras.toLowerCase().contains(f))
-                || (nombre != null && nombre.toLowerCase().contains(f))
-                || (categoria != null && categoria.toLowerCase().contains(f));
+                || (codigoBarras != null && codigoBarras.toLowerCase(Locale.ROOT).contains(f))
+                || (nombre != null && nombre.toLowerCase(Locale.ROOT).contains(f))
+                || (categoria != null && categoria.toLowerCase(Locale.ROOT).contains(f));
     }
 }

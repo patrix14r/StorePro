@@ -59,6 +59,11 @@ public class CajaController implements Refrescable {
     }
 
     private static final DateTimeFormatter HORA = DateTimeFormatter.ofPattern("HH:mm");
+    /**
+     * Tras cobrar, Enter/Esc no cierran el resumen durante este tiempo: un Enter repetido
+     * (tecla mantenida o doble pulsación) no debe ocultar el vuelto antes de leerlo.
+     */
+    private static final long PAUSA_RESUMEN_MS = 600;
 
     @FXML private StackPane raiz;
     @FXML private HBox contenido;
@@ -120,6 +125,7 @@ public class CajaController implements Refrescable {
     private String ultimoDniConsultado = "";
 
     private Paso paso = Paso.NINGUNO;
+    private long resumenDesde;
     private VentaCobrada ultimaVenta;
     /** Boleta de la última venta, cargada al pedir imprimirla o guardarla. */
     private Comprobante ultimoComprobante;
@@ -214,6 +220,11 @@ public class CajaController implements Refrescable {
      */
     private void tecladoCapa(KeyEvent e) {
         KeyCode tecla = e.getCode();
+        if (paso == Paso.EXITO && (tecla == KeyCode.ENTER || tecla == KeyCode.ESCAPE)
+                && System.currentTimeMillis() - resumenDesde < PAUSA_RESUMEN_MS) {
+            e.consume();
+            return;
+        }
         if (tecla == KeyCode.ENTER) {
             e.consume();
             Node foco = raiz.getScene() == null ? null : raiz.getScene().getFocusOwner();
@@ -432,11 +443,29 @@ public class CajaController implements Refrescable {
             mostrarPaso(Paso.EXITO);
             refrescar();
             Platform.runLater(btnNuevaVenta::requestFocus);
+        } catch (VentaService.PrecioCambiadoException e) {
+            // El administrador cambió un precio con la venta abierta: se actualiza el carrito
+            // con el precio vigente y se vuelve a la confirmación con el total nuevo.
+            refrescar();
+            sincronizarPrecios();
+            AlertaUtil.advertencia("Precio actualizado", e.getMessage());
+            mostrarPaso(Paso.NINGUNO);
+            cobrar();
         } catch (NegocioException e) {
             mostrarPaso(Paso.NINGUNO);
             AlertaUtil.error("No se pudo cobrar", e.getMessage());
             refrescar();
         }
+    }
+
+    /** Pone en el carrito el precio vigente del catálogo (recién recargado). */
+    private void sincronizarPrecios() {
+        for (DetalleVenta d : carrito) {
+            productos.stream().filter(p -> p.getIdProducto() == d.getIdProducto()).findFirst()
+                    .ifPresent(p -> d.setPrecioUnitario(p.getPrecioVenta()));
+        }
+        tablaCarrito.refresh();
+        actualizarTotales();
     }
 
     @FXML
@@ -480,6 +509,9 @@ public class CajaController implements Refrescable {
     }
 
     private void mostrarPaso(Paso nuevo) {
+        if (nuevo == Paso.EXITO && paso != Paso.EXITO) {
+            resumenDesde = System.currentTimeMillis();
+        }
         paso = nuevo;
         boolean capa = nuevo != Paso.NINGUNO;
         capaCobro.setVisible(capa);

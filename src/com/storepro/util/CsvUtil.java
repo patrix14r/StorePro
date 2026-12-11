@@ -28,13 +28,14 @@ import java.util.Locale;
  *       cualquier región (dd/MM podría leerse como MM/dd).</li>
  *   <li><b>Códigos y documentos</b> ({@link Id}) se escriben como texto para que Excel no
  *       borre los ceros iniciales de un DNI ni muestre un código de barras como 7,75E+12.</li>
- *   <li><b>Seguridad:</b> un texto que empieza con {@code = + - @} se antepone con un apóstrofo
- *       para que Excel no lo ejecute como fórmula (inyección de CSV).</li>
+ *   <li><b>Seguridad:</b> un texto cuyo primer carácter visible es {@code = + - @} (o su
+ *       variante de ancho completo), o que empieza con tabulador o retorno, se antepone con
+ *       un apóstrofo para que Excel o LibreOffice no lo ejecuten como fórmula (inyección de CSV).</li>
  * </ul>
  */
 public final class CsvUtil {
 
-    private static final char BOM = '﻿';
+    private static final char BOM = '\uFEFF';
     private static final String FIN_LINEA = "\r\n";
     /** Fechas en ISO (2026-12-11 14:30): Excel las reconoce igual en cualquier región. */
     private static final DateTimeFormatter FECHA_HORA = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
@@ -101,6 +102,7 @@ public final class CsvUtil {
             case null -> "";
             case Integer n -> String.valueOf(n);
             case Long n -> String.valueOf(n);
+            case Number n when !Double.isFinite(n.doubleValue()) -> "";
             case Number n -> decimal(n.doubleValue(), formato);
             case Id id -> identificador(id.valor(), formato);
             case LocalDateTime t -> t.format(FECHA_HORA);
@@ -123,9 +125,33 @@ public final class CsvUtil {
         return v.matches("\\d{1,30}") ? comillas("=\"" + v + "\"") : texto(v, formato);
     }
 
+    /** Caracteres con los que una hoja de cálculo empieza una fórmula (incluye ancho completo). */
+    private static final String INICIO_FORMULA = "=+-@\uFF1D\uFF0B\uFF0D\uFF20";
+
+    /**
+     * ¿El texto podría interpretarse como fórmula? Se mira el primer carácter visible,
+     * porque algunas hojas de cálculo recortan los espacios iniciales al importar.
+     */
+    static boolean pareceFormula(String v) {
+        if (v.isEmpty()) {
+            return false;
+        }
+        char primero = v.charAt(0);
+        if (primero == '\t' || primero == '\r' || primero == '\n') {
+            return true;
+        }
+        for (int i = 0; i < v.length(); i++) {
+            char c = v.charAt(i);
+            if (!Character.isWhitespace(c) && !Character.isSpaceChar(c)) {
+                return INICIO_FORMULA.indexOf(c) >= 0;
+            }
+        }
+        return false;
+    }
+
     private static String texto(String valor, Dialecto formato) {
         String v = valor;
-        if (!v.isEmpty() && "=+-@\t\r".indexOf(v.charAt(0)) >= 0) {
+        if (pareceFormula(v)) {
             v = "'" + v;
         }
         boolean requiereComillas = v.indexOf(formato.separador()) >= 0 || v.indexOf('"') >= 0
@@ -155,7 +181,7 @@ public final class CsvUtil {
         fc.setTitle(titulo);
         fc.setInitialFileName(nombreSugerido);
         fc.getExtensionFilters().add(new FileChooser.ExtensionFilter("CSV para Excel (*.csv)", "*.csv"));
-        Path documentos = Path.of(System.getProperty("user.home"), "Documents");
+        Path documentos = Plataforma.carpetaDocumentos();
         if (Files.isDirectory(documentos)) {
             fc.setInitialDirectory(documentos.toFile());
         }

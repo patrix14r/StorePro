@@ -230,6 +230,27 @@ BEGIN
     END IF;
 END //
 
+-- El Administrador principal (id 1) no se elimina ni deja de ser Administrador.
+-- Defensa en profundidad: UsuarioService y la UI ya lo impiden; esto cubre cualquier
+-- otro acceso directo a la base de datos.
+CREATE TRIGGER trg_usuarios_proteger_principal_actualizacion
+BEFORE UPDATE ON usuarios
+FOR EACH ROW
+BEGIN
+    IF OLD.id_usuario = 1 AND (NEW.id_usuario <> 1 OR NEW.rol <> 'Administrador') THEN
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'El Administrador principal está protegido y no puede cambiar de rol.';
+    END IF;
+END //
+
+CREATE TRIGGER trg_usuarios_proteger_principal_eliminacion
+BEFORE DELETE ON usuarios
+FOR EACH ROW
+BEGIN
+    IF OLD.id_usuario = 1 THEN
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'El Administrador principal está protegido y no puede eliminarse.';
+    END IF;
+END //
+
 -- Las ventas no se eliminan (se anulan) y una venta anulada ya no cambia:
 -- así el historial y los cierres de caja no pueden alterarse después.
 CREATE TRIGGER trg_ventas_proteger_eliminacion

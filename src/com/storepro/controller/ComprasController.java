@@ -74,6 +74,9 @@ public class ComprasController implements Refrescable {
     private final Set<Integer> idsDelProveedor = new HashSet<>();
     private FilteredList<Producto> filtrada;
 
+    /** Evita registrar dos veces la misma compra con un doble clic. */
+    private boolean procesando;
+
     @FXML
     public void initialize() {
         TablaUtil.columnasProducto(colProdId, colProdCodigo, colProdNombre, null, null, colProdStock);
@@ -204,6 +207,9 @@ public class ComprasController implements Refrescable {
 
     @FXML
     private void procesarCompra() {
+        if (procesando) {
+            return; // doble clic: la primera compra aún se está registrando
+        }
         Proveedor prov = cbxProveedores.getValue();
         if (prov == null) {
             AlertaUtil.advertencia("Sin proveedor", "Seleccione el proveedor de la compra.");
@@ -214,20 +220,25 @@ public class ComprasController implements Refrescable {
             return;
         }
         double total = compraService.calcularTotal(carrito);
-        if (!AlertaUtil.confirmar("Confirmar compra", "Proveedor: " + prov.getRazonSocial()
-                + "\nTotal: " + Formato.moneda(total))) {
-            return;
-        }
+        procesando = true;
         try {
+            if (!AlertaUtil.confirmar("Confirmar compra", "Proveedor: " + prov.getRazonSocial()
+                    + "\nTotal: " + Formato.moneda(total))) {
+                return;
+            }
             int idCompra = compraService.registrarCompra(prov.getIdProveedor(), carrito);
-            AlertaUtil.info("Compra registrada", "Compra N° " + idCompra
-                    + " registrada. El stock fue actualizado.");
+            // El carrito se vacía ANTES de mostrar el aviso: mientras el aviso está abierto,
+            // un segundo clic ya no puede volver a registrar la misma compra.
             carrito.clear();
             actualizarTotal();
             cambiarProveedor(prov);
             refrescar();
+            AlertaUtil.info("Compra registrada", "Compra N° " + idCompra
+                    + " registrada. El stock fue actualizado.");
         } catch (NegocioException e) {
             AlertaUtil.error("No se pudo registrar la compra", e.getMessage());
+        } finally {
+            procesando = false;
         }
     }
 

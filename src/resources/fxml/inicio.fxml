@@ -75,7 +75,7 @@
                 </VBox>
                 <VBox styleClass="kpi" HBox.hgrow="ALWAYS" minWidth="0">
                     <Label text="Ganancia neta estimada" styleClass="metric-label"/>
-                    <Label fx:id="lblGananciaPeriodo" text="S/ 0.00" styleClass="kpi-valor"/>
+                    <Label fx:id="lblGananciaPeriodo" text="S/ 0.00" styleClass="kpi-valor, kpi-ganancia"/>
                     <Label fx:id="lblMargenPeriodo" text="" styleClass="metric-hint"/>
                 </VBox>
                 <VBox styleClass="kpi, kpi-ultimo" HBox.hgrow="ALWAYS" minWidth="0">

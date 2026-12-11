@@ -74,6 +74,7 @@ public class EmpleadosController implements Refrescable {
         txtNombre.clear();
         cbxRol.setValue(Usuario.ROL_CAJERO);
         cbxRol.setDisable(false);
+        bloquearEdicion(false);
         txtPassword.setPromptText("Mínimo " + UsuarioService.LONGITUD_MINIMA_CLAVE + " caracteres");
         lblModo.setText("Nuevo empleado");
         lblProteccion.setText("");
@@ -148,14 +149,27 @@ public class EmpleadosController implements Refrescable {
 
         boolean esPrincipal = u.esAdminPrincipal();
         boolean esSesion = u.getIdUsuario() == SesionUsuario.idUsuario();
+        boolean modificable = UsuarioService.esModificablePor(u.getIdUsuario(), SesionUsuario.idUsuario());
         btnEliminar.setDisable(!UsuarioService.esEliminable(u.getIdUsuario()));
         cbxRol.setDisable(esPrincipal || esSesion);
-        if (esPrincipal) {
+        bloquearEdicion(!modificable);
+        btnActualizar.setDisable(!modificable);
+        if (!modificable) {
+            lblProteccion.setText("Cuenta protegida: solo el propio Administrador principal puede modificar "
+                    + "su usuario, nombre o contraseña.");
+        } else if (esPrincipal) {
             lblProteccion.setText("Cuenta protegida: Administrador principal (no se puede eliminar ni cambiar de rol).");
         } else if (esSesion) {
             lblProteccion.setText("Es su cuenta con sesión activa: no puede eliminarla ni cambiar su rol.");
         } else {
             lblProteccion.setText("");
         }
+    }
+
+    /** Campos de solo lectura cuando la cuenta seleccionada está protegida. */
+    private void bloquearEdicion(boolean bloquear) {
+        txtUsername.setDisable(bloquear);
+        txtPassword.setDisable(bloquear);
+        txtNombre.setDisable(bloquear);
     }
 }

@@ -1,0 +1,141 @@
+# =====================================================================
+#  StorePro POS — Instaladores para macOS (.dmg) y Windows (.exe/.msi)
+#  Se ejecuta a mano: GitHub › Actions › "Instaladores StorePro" › Run workflow.
+#  Los instaladores quedan como artefactos descargables de la ejecución.
+#  Íconos: src/resources/images/storepro.icns (macOS) y storepro.ico (Windows);
+#  los scripts de empaquetado los pasan a jpackage con --icon.
+# =====================================================================
+name: Instaladores StorePro
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Versión del instalador (X.Y.Z)"
+        required: true
+        default: "1.0.0"
+      javafx:
+        description: "Versión de JavaFX (jmods de Gluon)"
+        required: true
+        default: "26.0.2"
+      conector:
+        description: "Versión de MySQL Connector/J"
+        required: true
+        default: "9.3.0"
+
+permissions:
+  contents: read
+
+jobs:
+  macos:
+    name: macOS (${{ matrix.arch }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-15         # Apple Silicon
+            arch: aarch64
+          - runner: macos-15-intel   # Intel
+            arch: x64
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: JDK 25 (Temurin)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "25"
+
+      - name: Descargar JavaFX jmods y Connector/J
+        env:
+          JFX: ${{ inputs.javafx }}
+          CONECTOR: ${{ inputs.conector }}
+        run: |
+          mkdir -p deps
+          curl -fsSL -o deps/jmods.zip "https://download2.gluonhq.com/openjfx/${JFX}/openjfx-${JFX}_osx-${{ matrix.arch }}_bin-jmods.zip"
+          unzip -q deps/jmods.zip -d deps
+          curl -fsSL -o deps/mysql-connector-j.jar "https://repo1.maven.org/maven2/com/mysql/mysql-connector-j/${CONECTOR}/mysql-connector-j-${CONECTOR}.jar"
+          echo "JAVAFX_JMODS=$(cd deps/javafx-jmods-* && pwd)" >> "$GITHUB_ENV"
+          echo "MYSQL_JAR=$PWD/deps/mysql-connector-j.jar" >> "$GITHUB_ENV"
+
+      - name: Verificar ícono (.icns)
+        run: |
+          ICONO=src/resources/images/storepro.icns
+          if [[ -f "$ICONO" ]]; then
+            echo "jpackage --icon $ICONO"
+          else
+            echo "::warning title=Ícono de macOS::Falta $ICONO; el .dmg usará el ícono genérico de Java."
+          fi
+
+      - name: Generar .dmg
+        env:
+          STOREPRO_VERSION: ${{ inputs.version }}
+        run: ./scripts/empaquetar-mac.sh dmg
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: StorePro-macOS-${{ matrix.arch }}
+          path: dist/*.dmg
+          if-no-files-found: error
+
+  windows:
+    name: Windows (x64)
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: JDK 25 (Temurin)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "25"
+
+      - name: Descargar JavaFX jmods y Connector/J
+        shell: pwsh
+        env:
+          JFX: ${{ inputs.javafx }}
+          CONECTOR: ${{ inputs.conector }}
+        run: |
+          New-Item -ItemType Directory -Force deps | Out-Null
+          Invoke-WebRequest -Uri "https://download2.gluonhq.com/openjfx/$env:JFX/openjfx-$($env:JFX)_windows-x64_bin-jmods.zip" -OutFile deps/jmods.zip
+          Expand-Archive deps/jmods.zip -DestinationPath deps
+          Invoke-WebRequest -Uri "https://repo1.maven.org/maven2/com/mysql/mysql-connector-j/$env:CONECTOR/mysql-connector-j-$($env:CONECTOR).jar" -OutFile deps/mysql-connector-j.jar
+          $jmods = (Get-ChildItem deps -Directory -Filter "javafx-jmods-*" | Select-Object -First 1).FullName
+          "JAVAFX_JMODS=$jmods" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          "MYSQL_JAR=$((Resolve-Path deps/mysql-connector-j.jar).Path)" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+
+      - name: WiX Toolset (necesario para .exe y .msi)
+        shell: pwsh
+        run: |
+          if (-not (Get-Command candle.exe -ErrorAction SilentlyContinue) -and -not (Get-Command wix.exe -ErrorAction SilentlyContinue)) {
+            choco install wixtoolset --no-progress -y
+            $wix = Get-ChildItem "C:\Program Files (x86)" -Directory -Filter "WiX Toolset*" | Select-Object -First 1
+            "$($wix.FullName)\bin" | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8
+          }
+
+      - name: Verificar ícono (.ico)
+        shell: pwsh
+        run: |
+          $icono = "src/resources/images/storepro.ico"
+          if (Test-Path $icono) {
+            Write-Host "jpackage --icon $icono"
+          } else {
+            Write-Host "::warning title=Ícono de Windows::Falta $icono; el .exe y el .msi usarán el ícono genérico de Java."
+          }
+
+      - name: Generar .exe y .msi
+        shell: pwsh
+        env:
+          STOREPRO_VERSION: ${{ inputs.version }}
+        run: |
+          ./scripts/empaquetar-windows.ps1 -Tipo exe
+          ./scripts/empaquetar-windows.ps1 -Tipo msi
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: StorePro-Windows-x64
+          path: |
+            dist/*.exe
+            dist/*.msi
+          if-no-files-found: error

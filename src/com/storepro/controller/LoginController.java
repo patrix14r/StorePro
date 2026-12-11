@@ -14,11 +14,12 @@ import javafx.stage.Stage;
 
 import java.util.Optional;
 
-/** Pantalla de acceso con feedback visual de errores y bloqueo temporal por intentos fallidos. */
+/**
+ * Pantalla de acceso con feedback visual de errores. El bloqueo temporal por intentos
+ * fallidos lo aplica {@link UsuarioService} (no esta pantalla), así que cerrar sesión o
+ * reabrir el login no reinicia el contador.
+ */
 public class LoginController {
-
-    private static final int MAX_INTENTOS = 3;
-    private static final long BLOQUEO_MS = 30_000;
 
     @FXML private StackPane raiz;
     @FXML private TextField txtUsuario;
@@ -27,8 +28,6 @@ public class LoginController {
     @FXML private Button btnIngresar;
 
     private final UsuarioService usuarioService = new UsuarioService();
-    private int intentosFallidos;
-    private long bloqueadoHasta;
 
     @FXML
     public void initialize() {
@@ -40,12 +39,6 @@ public class LoginController {
 
     @FXML
     private void iniciarSesion() {
-        long ahora = System.currentTimeMillis();
-        if (ahora < bloqueadoHasta) {
-            mostrarError("Demasiados intentos fallidos. Espere " + ((bloqueadoHasta - ahora) / 1000 + 1)
-                    + " s para reintentar.");
-            return;
-        }
         String usuario = txtUsuario.getText() == null ? "" : txtUsuario.getText().trim();
         String clave = txtPassword.getText() == null ? "" : txtPassword.getText();
         if (usuario.isEmpty() || clave.isEmpty()) {
@@ -56,28 +49,30 @@ public class LoginController {
 
         try {
             if (usuarioService.login(usuario, clave).isEmpty()) {
-                intentosFallidos++;
-                txtPassword.clear();
-                if (intentosFallidos >= MAX_INTENTOS) {
-                    bloqueadoHasta = System.currentTimeMillis() + BLOQUEO_MS;
-                    intentosFallidos = 0;
-                    mostrarError("Demasiados intentos fallidos. Acceso bloqueado por 30 segundos.");
-                } else {
-                    mostrarError("Usuario o contraseña incorrectos. Intento "
-                            + intentosFallidos + " de " + MAX_INTENTOS + ".");
-                }
-                marcar(txtUsuario);
-                marcar(txtPassword);
-                txtPassword.requestFocus();
+                int quedan = UsuarioService.intentosRestantes();
+                mostrarError("Usuario o contraseña incorrectos. Intento "
+                        + (UsuarioService.maxIntentos() - quedan) + " de " + UsuarioService.maxIntentos() + ".");
+                fallo();
                 return;
             }
+            txtPassword.clear();
             VistaUtil.mostrarMenu((Stage) btnIngresar.getScene().getWindow());
         } catch (NegocioException e) {
             mostrarError(e.getMessage());
+            fallo();
         } catch (Exception e) {
+            // El detalle técnico va a la consola; al usuario, un mensaje comprensible.
             e.printStackTrace();
-            mostrarError("No se pudo abrir el sistema: " + e.getMessage());
+            mostrarError("No se pudo abrir el sistema. Cierre StorePro y vuelva a abrirlo; "
+                    + "si el problema sigue, avise al administrador.");
         }
+    }
+
+    private void fallo() {
+        txtPassword.clear();
+        marcar(txtUsuario);
+        marcar(txtPassword);
+        txtPassword.requestFocus();
     }
 
     @FXML

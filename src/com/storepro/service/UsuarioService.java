@@ -15,22 +15,55 @@ import java.util.Optional;
 public class UsuarioService {
 
     public static final int LONGITUD_MINIMA_CLAVE = 6;
+    /** Tope de la contraseña: PBKDF2 con un texto enorme bloquearía la app (DoS local). */
+    public static final int LONGITUD_MAXIMA_CLAVE = 128;
+
+    /**
+     * Intentos de acceso y de PIN compartidos por toda la aplicación: cerrar sesión o
+     * reabrir el login no reinicia el contador. 3 fallos → 30 s; cada bloqueo seguido
+     * dura el doble (máximo 5 min para el login y 15 min para el PIN).
+     */
+    private static final ControlIntentos INTENTOS_LOGIN = new ControlIntentos(3, 30_000, 5 * 60_000);
+    private static final ControlIntentos INTENTOS_PIN = new ControlIntentos(3, 60_000, 15 * 60_000);
+
+    /**
+     * Hash de una clave cualquiera para gastar el mismo tiempo cuando el usuario no
+     * existe: así la respuesta no revela qué nombres de usuario son válidos.
+     */
+    private static final String HASH_SENUELO = PasswordUtil.hash("storepro-señuelo");
 
     private final UsuarioDAO dao = new UsuarioDAO();
 
     /**
      * Autentica al usuario. Si la contraseña almacenada era texto plano (datos heredados)
      * se migra automáticamente a hash PBKDF2. Al tener éxito inicia la sesión.
+     * <p>
+     * Tras {@code 3} fallos seguidos el acceso se bloquea temporalmente (también si se
+     * cierra y reabre la pantalla de login).
+     *
+     * @return vacío si el usuario o la contraseña no coinciden
+     * @throws NegocioException si el acceso está bloqueado o se acaba de bloquear
      */
     public Optional<Usuario> login(String username, String password) {
+        INTENTOS_LOGIN.verificar("volver a intentarlo");
         if (Validacion.vacio(username) || Validacion.vacio(password)) {
             throw new NegocioException("Ingrese usuario y contraseña.");
         }
-        Optional<Usuario> encontrado = Datos.ejecutar("No se pudo validar el acceso",
-                () -> dao.buscarPorUsername(username.trim()));
-        if (encontrado.isEmpty() || !PasswordUtil.verificar(password, encontrado.get().getPassword())) {
+        Optional<Usuario> encontrado = password.length() > LONGITUD_MAXIMA_CLAVE ? Optional.empty()
+                : Datos.ejecutar("No se pudo validar el acceso", () -> dao.buscarPorUsername(username.trim()));
+        boolean valido = encontrado.isPresent() && PasswordUtil.verificar(password, encontrado.get().getPassword());
+        if (encontrado.isEmpty() && password.length() <= LONGITUD_MAXIMA_CLAVE) {
+            PasswordUtil.verificar(password, HASH_SENUELO); // mismo costo que un usuario real
+        }
+        if (!valido) {
+            long bloqueo = INTENTOS_LOGIN.registrarFallo();
+            if (bloqueo > 0) {
+                throw new NegocioException("Demasiados intentos fallidos. Acceso bloqueado por "
+                        + bloqueo + " segundos.");
+            }
             return Optional.empty();
         }
+        INTENTOS_LOGIN.registrarExito();
         Usuario u = encontrado.get();
         if (!PasswordUtil.esHash(u.getPassword())) {
             Datos.ejecutar("No se pudo migrar la contraseña",
@@ -39,6 +72,16 @@ public class UsuarioService {
         u.setPassword(null); // nunca mantener el hash en memoria de sesión
         SesionUsuario.iniciar(u);
         return Optional.of(u);
+    }
+
+    /** Intentos de acceso que quedan antes del bloqueo temporal (para el mensaje del login). */
+    public static int intentosRestantes() {
+        return INTENTOS_LOGIN.intentosRestantes();
+    }
+
+    /** Intentos permitidos antes del bloqueo. */
+    public static int maxIntentos() {
+        return INTENTOS_LOGIN.maxIntentos();
     }
 
     public List<Usuario> listar() {
@@ -63,6 +106,10 @@ public class UsuarioService {
         validarDatos(username, nombre, rol);
         Usuario actual = Datos.ejecutar("Error al buscar el usuario", () -> dao.buscarPorId(idUsuario))
                 .orElseThrow(() -> new NegocioException("No existe un usuario con ID " + idUsuario + "."));
+        if (!esModificablePor(idUsuario, sesion.getIdUsuario())) {
+            throw new NegocioException("Operación bloqueada: solo el propio Administrador principal (ID "
+                    + Usuario.ID_ADMIN_PRINCIPAL + ") puede modificar su usuario, nombre o contraseña.");
+        }
 
         boolean degradaAdmin = actual.esAdmin() && !Usuario.ROL_ADMIN.equals(rol);
         if (degradaAdmin && actual.esAdminPrincipal()) {
@@ -99,6 +146,14 @@ public class UsuarioService {
         }
     }
 
+    /**
+     * La cuenta del Administrador principal solo la modifica él mismo: otro administrador
+     * no puede cambiarle la contraseña ni el usuario (y así quedarse con la cuenta).
+     */
+    public static boolean esModificablePor(int idUsuario, int idSesion) {
+        return idUsuario != Usuario.ID_ADMIN_PRINCIPAL || idSesion == Usuario.ID_ADMIN_PRINCIPAL;
+    }
+
     /** Regla de protección de cuentas críticas (usada también por la UI para deshabilitar botones). */
     public static boolean esEliminable(int idUsuario) {
         return idUsuario != Usuario.ID_ADMIN_PRINCIPAL && idUsuario != SesionUsuario.idUsuario();
@@ -115,22 +170,33 @@ public class UsuarioService {
         }
     }
 
-    /** Recuperación de contraseña con el PIN maestro configurado en config.properties. */
+    /**
+     * Recuperación de contraseña con el PIN maestro configurado en config.properties.
+     * Los fallos de PIN cuentan para un bloqueo temporal (contra la fuerza bruta).
+     */
     public void recuperarClave(String username, String pin, String nuevaClave) {
         String pinConfigurado = Configuracion.get(Configuracion.RECOVERY_PIN);
         if (pinConfigurado.isEmpty()) {
             throw new NegocioException("La recuperación de contraseña está deshabilitada. "
                     + "Contacte al Administrador del sistema.");
         }
+        INTENTOS_PIN.verificar("volver a ingresar el PIN");
+        if (Validacion.vacio(username)) {
+            throw new NegocioException("Ingrese su nombre de usuario.");
+        }
         if (pin == null || !MessageDigest.isEqual(pin.getBytes(StandardCharsets.UTF_8),
                 pinConfigurado.getBytes(StandardCharsets.UTF_8))) {
-            throw new NegocioException("PIN incorrecto. Acceso denegado.");
+            long bloqueo = INTENTOS_PIN.registrarFallo();
+            throw new NegocioException(bloqueo > 0
+                    ? "PIN incorrecto. Recuperación bloqueada por " + bloqueo + " segundos."
+                    : "PIN incorrecto. Acceso denegado.");
         }
         validarClave(nuevaClave);
         Usuario u = Datos.ejecutar("Error al buscar el usuario", () -> dao.buscarPorUsername(username.trim()))
                 .orElseThrow(() -> new NegocioException("El usuario no existe."));
         Datos.ejecutar("No se pudo actualizar la contraseña",
                 () -> dao.cambiarClave(u.getIdUsuario(), PasswordUtil.hash(nuevaClave)));
+        INTENTOS_PIN.registrarExito();
     }
 
     private void validarDatos(String username, String nombre, String rol) {
@@ -149,6 +215,9 @@ public class UsuarioService {
     private void validarClave(String clave) {
         if (clave == null || clave.length() < LONGITUD_MINIMA_CLAVE) {
             throw new NegocioException("La contraseña debe tener al menos " + LONGITUD_MINIMA_CLAVE + " caracteres.");
+        }
+        if (clave.length() > LONGITUD_MAXIMA_CLAVE) {
+            throw new NegocioException("La contraseña no puede superar " + LONGITUD_MAXIMA_CLAVE + " caracteres.");
         }
     }
 }

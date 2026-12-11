@@ -80,10 +80,10 @@ public class ProductoDAO {
                 con.commit();
                 return filas > 0;
             } catch (SQLException | RuntimeException e) {
-                con.rollback();
+                Consultas.revertir(con, e);
                 throw e;
             } finally {
-                con.setAutoCommit(true);
+                Consultas.restaurarAutoCommit(con);
             }
         }
     }

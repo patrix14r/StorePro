@@ -25,6 +25,11 @@ import java.util.List;
  * No usan colores en código: cada pieza lleva una clase CSS ({@code grafico-barra},
  * {@code dona-*}) y toma sus colores de los tokens del tema, por eso cambian al
  * alternar entre modo claro y oscuro sin redibujarse.
+ * <p>
+ * Paleta azul eléctrico: las barras pasadas usan {@code -sp-bar} (azul vivo, no un lavado
+ * apagado) y la del periodo actual {@code -sp-bar-activa} ({@code #0A66FF} en claro,
+ * {@code #60A5FA} en oscuro), cada una con su variante {@code -hover}. En la dona,
+ * Disponible va en el acento, Stock bajo en ámbar y Agotado en rojo vivo.
  */
 final class Graficos {
 

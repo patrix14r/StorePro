@@ -68,10 +68,10 @@ public class CompraDAO {
                 con.commit();
                 return idCompra;
             } catch (SQLException | RuntimeException e) {
-                con.rollback();
+                Consultas.revertir(con, e);
                 throw e;
             } finally {
-                con.setAutoCommit(true);
+                Consultas.restaurarAutoCommit(con);
             }
         }
     }

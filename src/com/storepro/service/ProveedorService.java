@@ -22,7 +22,9 @@ public class ProveedorService {
     private final ProveedorProductoDAO catalogoDAO = new ProveedorProductoDAO();
     private final ProductoService productoService = new ProductoService();
 
+    /** Proveedores (solo Administrador: Compras y Proveedores son vistas de administración). */
     public List<Proveedor> listar() {
+        SesionUsuario.requerirAdmin();
         return Datos.ejecutar("Error al listar proveedores", dao::listarProveedores);
     }
 
@@ -66,12 +68,14 @@ public class ProveedorService {
 
     /** Productos que ofrece un proveedor, por nombre. */
     public List<ProveedorProducto> productosDeProveedor(int idProveedor) {
+        SesionUsuario.requerirAdmin();
         return Datos.ejecutar("Error al consultar el catálogo del proveedor",
                 () -> catalogoDAO.listarPorProveedor(idProveedor));
     }
 
     /** Proveedores que venden un producto, del precio referencial más bajo al más alto. */
     public List<ProveedorProducto> proveedoresDeProducto(int idProducto) {
+        SesionUsuario.requerirAdmin();
         return Datos.ejecutar("Error al consultar los proveedores del producto",
                 () -> catalogoDAO.listarPorProducto(idProducto));
     }
@@ -79,8 +83,8 @@ public class ProveedorService {
     /** Agrega el producto al catálogo del proveedor o actualiza su precio referencial (&gt; 0). */
     public void asignarProducto(int idProveedor, int idProducto, double precioReferencial) {
         SesionUsuario.requerirAdmin();
-        if (precioReferencial <= 0) {
-            throw new NegocioException("El precio referencial debe ser mayor que S/ 0.00.");
+        if (!Validacion.esPrecioValido(precioReferencial)) {
+            throw new NegocioException("El precio referencial debe ser mayor que S/ 0.00 y no superar S/ 9,999,999.99.");
         }
         validarExiste(idProveedor);
         Producto producto = productoService.obtener(idProducto);

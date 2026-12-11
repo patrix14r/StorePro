@@ -1,7 +1,9 @@
 package com.storepro.controller;
 
 import com.storepro.model.Usuario;
+import com.storepro.service.NegocioException;
 import com.storepro.util.AlertaUtil;
+import com.storepro.util.Plataforma;
 import com.storepro.util.SesionUsuario;
 import com.storepro.util.VistaUtil;
 import javafx.application.Platform;
@@ -149,8 +151,7 @@ public class MenuController {
 
     /** Atajo global Ctrl+K (⌘K en macOS) para enfocar el buscador; Esc lo limpia. */
     private void configurarBuscador() {
-        boolean mac = System.getProperty("os.name", "").toLowerCase(Locale.ROOT).contains("mac");
-        lblAtajoBuscar.setText(mac ? "\u2318K" : "Ctrl K");
+        lblAtajoBuscar.setText(Plataforma.atajo("K"));
         txtBuscarRapido.addEventFilter(KeyEvent.KEY_PRESSED, e -> {
             if (e.getCode() == KeyCode.ESCAPE) {
                 txtBuscarRapido.clear();
@@ -216,7 +217,9 @@ public class MenuController {
             return true;
         } catch (IOException | RuntimeException e) {
             e.printStackTrace();
-            AlertaUtil.error("Error de vista", "No se pudo cargar la vista " + vista.titulo + ":\n" + e.getMessage());
+            AlertaUtil.error("Error de vista", "No se pudo abrir " + vista.titulo + ".\n"
+                    + (e instanceof NegocioException ? e.getMessage()
+                    : "Vuelva a intentarlo; si el problema sigue, reinicie StorePro."));
             return false;
         }
     }
@@ -232,7 +235,7 @@ public class MenuController {
             VistaUtil.mostrarLogin(stage);
         } catch (IOException e) {
             e.printStackTrace();
-            AlertaUtil.error("Error", "No se pudo volver a la pantalla de acceso:\n" + e.getMessage());
+            AlertaUtil.error("Error", "No se pudo volver a la pantalla de acceso. Cierre StorePro y vuelva a abrirlo.");
         }
     }
 
@@ -245,6 +248,6 @@ public class MenuController {
         if (partes.length > 1) {
             ini += partes[1].substring(0, 1);
         }
-        return ini.toUpperCase();
+        return ini.toUpperCase(Locale.ROOT);
     }
 }

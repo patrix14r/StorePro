@@ -83,7 +83,7 @@
             </VBox>
             <VBox styleClass="kpi-tile" GridPane.columnIndex="1" GridPane.rowIndex="1">
                 <Label text="Ganancia bruta estimada" styleClass="metric-label"/>
-                <Label fx:id="lblGanancia" text="S/ 0.00" styleClass="kpi-valor-lg"/>
+                <Label fx:id="lblGanancia" text="S/ 0.00" styleClass="kpi-valor-lg, kpi-ganancia"/>
                 <Label fx:id="lblMargen" text="" styleClass="metric-hint"/>
             </VBox>
             <VBox styleClass="kpi-tile" GridPane.columnIndex="2" GridPane.rowIndex="1">

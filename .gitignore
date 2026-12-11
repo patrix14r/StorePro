@@ -16,7 +16,6 @@ config.properties
 
 # ---------- Herramientas de IA / diseño ----------
 # Skills, agentes, hooks y cachés de cada máquina: no forman parte del proyecto.
-# (CLAUDE.md, DESIGN.md y PRODUCT.md sí se versionan: están en la raíz.)
 .agent/
 .agents/
 .claude/
@@ -24,8 +23,18 @@ config.properties
 .impeccable/
 *.local.json
 
+# Guías internas de IA (se quedan en local, fuera del repositorio)
+CLAUDE.md
+DESIGN.md
+PRODUCT.md
+
 # ---------- Compilación / artefactos ----------
+# build/ y dist/ los generan scripts/empaquetar-* (clases, jar e instaladores).
 out/
+dist/
+*.dmg
+*.msi
+*.exe
 target/
 build/
 bin/
@@ -83,13 +92,3 @@ Icon?
 Thumbs.db
 ehthumbs.db
 Desktop.ini
-
-# Guías internas de IA
-CLAUDE.md
-DESIGN.md
-PRODUCT.md
-
-# Guías internas de IA
-CLAUDE.md
-DESIGN.md
-PRODUCT.md

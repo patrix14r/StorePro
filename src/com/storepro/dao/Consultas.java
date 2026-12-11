@@ -66,6 +66,30 @@ final class Consultas {
         throw new SQLException("No se obtuvo el ID generado de " + entidad + ".");
     }
 
+    /**
+     * Deshace la transacción tras un error sin ocultarlo: si el propio {@code rollback}
+     * falla, ese error se adjunta como suprimido y se relanza el original.
+     */
+    static void revertir(Connection con, Exception causa) {
+        try {
+            con.rollback();
+        } catch (SQLException | RuntimeException e) {
+            causa.addSuppressed(e);
+        }
+    }
+
+    /**
+     * Devuelve la conexión a auto-commit en el {@code finally} de una transacción. Un
+     * fallo aquí no debe tapar el resultado (la conexión se cierra justo después).
+     */
+    static void restaurarAutoCommit(Connection con) {
+        try {
+            con.setAutoCommit(true);
+        } catch (SQLException e) {
+            System.err.println("[StorePro] No se pudo restaurar auto-commit: " + e.getMessage());
+        }
+    }
+
     private static void enlazar(PreparedStatement ps, int... parametros) throws SQLException {
         for (int i = 0; i < parametros.length; i++) {
             ps.setInt(i + 1, parametros[i]);

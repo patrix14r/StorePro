@@ -9,6 +9,7 @@ import javafx.stage.Stage;
 
 import java.io.IOException;
 import java.net.URL;
+import java.nio.file.Files;
 import java.nio.file.Path;
 
 /**
@@ -34,15 +35,33 @@ public final class VistaUtil {
 
     /**
      * Abre un archivo con la aplicación predeterminada del sistema (por ejemplo, un
-     * comprobante HTML en el navegador para verlo o imprimirlo).
+     * comprobante HTML en el navegador o un CSV en Excel).
+     * <p>
+     * Usa el comando nativo de cada sistema ({@link Plataforma#comandoAbrir}) con la ruta
+     * como argumento propio, de modo que rutas con espacios, tildes o eñes
+     * ({@code C:\Users\José\Mis documentos\boleta-000123.html}) abren bien en Windows y
+     * macOS. Si el comando no arranca, se recurre a {@link HostServices}.
      *
      * @return {@code false} si no se pudo abrir
      */
     public static boolean abrirDocumento(Path archivo) {
-        if (servicios == null || archivo == null) {
+        if (archivo == null || !Files.exists(archivo)) {
             return false;
         }
-        servicios.showDocument(archivo.toAbsolutePath().toUri().toString());
+        try {
+            new ProcessBuilder(Plataforma.comandoAbrir(Plataforma.actual(), archivo))
+                    .redirectErrorStream(true)
+                    .redirectOutput(ProcessBuilder.Redirect.DISCARD)
+                    .start();
+            return true;
+        } catch (IOException | SecurityException | UnsupportedOperationException e) {
+            System.err.println("[StorePro] No se pudo abrir " + archivo + " con el comando del sistema: "
+                    + e.getMessage());
+        }
+        if (servicios == null) {
+            return false;
+        }
+        servicios.showDocument(archivo.toAbsolutePath().normalize().toUri().toString());
         return true;
     }
 

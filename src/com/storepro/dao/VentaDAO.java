@@ -76,10 +76,10 @@ public class VentaDAO {
                 con.commit();
                 return idVenta;
             } catch (SQLException | RuntimeException e) {
-                con.rollback();
+                Consultas.revertir(con, e);
                 throw e;
             } finally {
-                con.setAutoCommit(true);
+                Consultas.restaurarAutoCommit(con);
             }
         }
     }
@@ -230,10 +230,10 @@ public class VentaDAO {
                 con.commit();
                 return true;
             } catch (SQLException | RuntimeException e) {
-                con.rollback();
+                Consultas.revertir(con, e);
                 throw e;
             } finally {
-                con.setAutoCommit(true);
+                Consultas.restaurarAutoCommit(con);
             }
         }
     }

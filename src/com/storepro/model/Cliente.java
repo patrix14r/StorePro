@@ -1,5 +1,7 @@
 package com.storepro.model;
 
+import java.util.Locale;
+
 /**
  * Cliente de ventas. {@code numDocumento} es un DNI (8 dígitos, persona) o un
  * RUC (11 dígitos, empresa). El ID 1 es "Público General" y está protegido.
@@ -55,9 +57,9 @@ public class Cliente extends Persona {
         if (filtro == null || filtro.isBlank()) {
             return true;
         }
-        String f = filtro.toLowerCase().trim();
+        String f = filtro.toLowerCase(Locale.ROOT).trim();
         return (numDocumento != null && numDocumento.contains(f))
-                || (nombre != null && nombre.toLowerCase().contains(f))
+                || (nombre != null && nombre.toLowerCase(Locale.ROOT).contains(f))
                 || (telefono != null && telefono.contains(f));
     }
 }

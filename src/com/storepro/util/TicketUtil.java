@@ -81,7 +81,7 @@ public final class TicketUtil {
 
     /** N° de venta con seis dígitos: 000123. */
     public static String numero(Comprobante c) {
-        return String.format("%06d", c.venta().getIdVenta());
+        return String.format(Locale.ROOT, "%06d", c.venta().getIdVenta());
     }
 
     static List<Linea> lineas(Comprobante c, DatosNegocio negocio) {
@@ -302,7 +302,7 @@ public final class TicketUtil {
         fc.setTitle("Guardar boleta N° " + numero(c));
         fc.setInitialFileName("boleta-" + numero(c) + ".html");
         fc.getExtensionFilters().add(new FileChooser.ExtensionFilter("Página web imprimible (*.html)", "*.html"));
-        Path documentos = Path.of(System.getProperty("user.home"), "Documents");
+        Path documentos = Plataforma.carpetaDocumentos();
         if (Files.isDirectory(documentos)) {
             fc.setInitialDirectory(documentos.toFile());
         }
@@ -343,7 +343,7 @@ public final class TicketUtil {
                 .append(" font: 12px/1.4 -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, sans-serif; }\n")
                 .append(".acciones { text-align: center; padding: 18px 0 0; }\n")
                 .append(".acciones button { font: inherit; font-weight: 700; padding: 8px 18px; border: 0;")
-                .append(" border-radius: 8px; background: #4F46E5; color: #fff; cursor: pointer; }\n")
+                .append(" border-radius: 8px; background: #0A66FF; color: #fff; cursor: pointer; }\n")
                 .append(".ayuda { color: #5E5E63; margin-top: 8px; }\n")
                 .append(".ticket { width: 72mm; box-sizing: border-box; margin: 16px auto 32px; padding: 5mm 4mm;")
                 .append(" background: #fff; border: 1px solid #E4E4E9; border-radius: 4px; }\n")
@@ -390,7 +390,11 @@ public final class TicketUtil {
                 .append("</span><span>").append(esc(l.importe())).append("</span></div>\n");
     }
 
-    /** Escapa texto para HTML (nombres de clientes y productos vienen de la BD). */
+    /**
+     * Escapa texto para HTML: todo campo dinámico (negocio, cliente, documento, cajero,
+     * productos, fechas) pasa por aquí antes de entrar al comprobante. Además de los cinco
+     * caracteres especiales, descarta caracteres de control invisibles.
+     */
     static String esc(String texto) {
         if (texto == null) {
             return "";
@@ -403,7 +407,12 @@ public final class TicketUtil {
                 case '>' -> sb.append("&gt;");
                 case '"' -> sb.append("&quot;");
                 case '\'' -> sb.append("&#39;");
-                default -> sb.append(ch);
+                case '`' -> sb.append("&#96;");
+                default -> {
+                    if (ch >= 0x20 || ch == '\n' || ch == '\t') {
+                        sb.append(ch);
+                    }
+                }
             }
         }
         return sb.toString();

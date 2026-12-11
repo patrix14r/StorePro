@@ -24,13 +24,14 @@ Sistema de **punto de venta (POS) de escritorio** para bodegas y minimarkets, de
 - **Contraseñas con hash PBKDF2-HMAC-SHA256** y sal aleatoria. Las contraseñas en texto plano heredadas se migran automáticamente en el siguiente login.
 - **Credenciales fuera del código**: se leen de `config.properties`, que está en `.gitignore`.
 - **Control de roles en dos capas**: en la interfaz (menú lateral) y en los servicios (`SesionUsuario.requerirAdmin()`).
-- **Cuentas protegidas**: no se puede eliminar ni degradar al Administrador principal (`id = 1`), ni eliminar la propia cuenta con sesión activa.
+- **Cuentas protegidas**: no se puede eliminar ni degradar al Administrador principal (`id = 1`) (servicio, UI y triggers), solo él puede cambiar su usuario o contraseña, y nadie elimina la propia cuenta con sesión activa.
 - **Integridad de datos**: restricciones `CHECK` en MySQL (precios > 0, stock ≥ 0, DNI/RUC/teléfono con formato), validaciones en los procedimientos almacenados y `TextFormatter` en la UI.
 - **Transacciones ACID** en ventas, compras y anulaciones. El descuento de stock es atómico (`UPDATE … WHERE stock >= ?`): dos cajas no pueden vender el mismo stock.
 - **Ventas inmutables**: una venta no se borra, se **anula** (estado, fecha y usuario) y su stock vuelve en la misma transacción; dos anulaciones simultáneas no devuelven el stock dos veces. Triggers impiden borrar ventas o modificar una anulada.
 - **Ganancia con costo histórico**: cada línea de venta guarda el precio de compra del momento (`detalle_ventas.costo_unitario`), así los reportes no cambian si luego se edita el costo del producto.
 - **Sin fugas JDBC**: todas las conexiones y sentencias se cierran con `try-with-resources`.
-- Bloqueo temporal del login tras 3 intentos fallidos.
+- **Bloqueo de intentos en el servicio**: 3 fallos de login o de PIN de recuperación bloquean el acceso (30 s, luego el doble, con tope); reabrir la pantalla no lo reinicia. El tiempo de respuesta no revela qué usuarios existen.
+- **Sin inyecciones**: SQL 100 % parametrizado, boleta HTML con escape estricto y CSV con fórmulas neutralizadas. Las alertas nunca muestran SQL ni stacktraces.
 
 ---
 
@@ -68,6 +69,8 @@ Arquitectura en capas con dependencias en un solo sentido:
 ```
 StorePro/
 ├── config.properties.example   # Plantilla de configuración (copiar a config.properties)
+├── scripts/                    # empaquetar-mac.sh (.dmg) y empaquetar-windows.ps1/.bat (.exe/.msi)
+├── .github/workflows/          # build-installers.yml: genera ambos instaladores (manual)
 ├── database/
 │   └── storepro.sql            # Script maestro: tablas, SPs, vista y datos de prueba
 ├── docs/screenshots/
@@ -117,7 +120,9 @@ También puedes abrir `database/storepro.sql` en MySQL Workbench y ejecutarlo co
 cp config.properties.example config.properties
 ```
 
-Edita `config.properties` con tus credenciales de MySQL. Si el archivo no existe, la app usa `localhost:3306`, usuario `root` y contraseña vacía, e indica en consola cómo corregirlo si la conexión falla.
+Edita `config.properties` con tus credenciales de MySQL (guárdalo en UTF-8). Si el archivo no existe, la app usa `localhost:3306`, usuario `root` y contraseña vacía, e indica en consola cómo corregirlo si la conexión falla.
+
+La app instalada (`.dmg` / `.exe`) busca el archivo en la carpeta del usuario: `~/Library/Application Support/StorePro/` en macOS y `%APPDATA%\StorePro\` en Windows (también acepta `-Dstorepro.config=/ruta/config.properties`). Los instaladores se generan con los scripts de `scripts/`: ver la sección 5 de [GUIA.md](GUIA.md).
 
 | Clave | Descripción |
 |---|---|

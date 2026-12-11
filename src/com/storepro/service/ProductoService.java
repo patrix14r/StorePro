@@ -20,15 +20,19 @@ public class ProductoService {
         return Math.max(0, Configuracion.getInt(Configuracion.STOCK_MINIMO, 10));
     }
 
+    /** Catálogo completo (Caja, Inventario y vistas de administración: cualquier rol con sesión). */
     public List<Producto> listarTodos() {
+        SesionUsuario.requerir();
         return Datos.ejecutar("Error al listar productos", dao::listarTodos);
     }
 
     public List<Producto> listarStockBajo() {
+        SesionUsuario.requerir();
         return Datos.ejecutar("Error al consultar stock bajo", () -> dao.listarStockBajo(umbralStockBajo()));
     }
 
     public Optional<Producto> buscarPorId(int idProducto) {
+        SesionUsuario.requerir();
         if (idProducto <= 0) {
             return Optional.empty();
         }
@@ -99,14 +103,17 @@ public class ProductoService {
         if (n.length() > MAX_NOMBRE) {
             throw new NegocioException("El nombre no puede superar " + MAX_NOMBRE + " caracteres.");
         }
-        if (precioCompra <= 0) {
-            throw new NegocioException("El precio de costo debe ser mayor que S/ 0.00.");
+        if (!Validacion.esPrecioValido(precioCompra)) {
+            throw new NegocioException("El precio de costo debe ser mayor que S/ 0.00 y no superar S/ 9,999,999.99.");
         }
-        if (precioVenta <= 0) {
-            throw new NegocioException("El precio de venta debe ser mayor que S/ 0.00.");
+        if (!Validacion.esPrecioValido(precioVenta)) {
+            throw new NegocioException("El precio de venta debe ser mayor que S/ 0.00 y no superar S/ 9,999,999.99.");
         }
         if (stock < 0) {
             throw new NegocioException("El stock no puede ser negativo.");
+        }
+        if (stock > Validacion.MAX_CANTIDAD) {
+            throw new NegocioException("El stock no puede superar " + Validacion.MAX_CANTIDAD + " unidades.");
         }
         categoriaService.validarExiste(idCategoria);
         if (Datos.ejecutar("Error al validar el código", () -> dao.existeCodigo(c, idProducto))) {

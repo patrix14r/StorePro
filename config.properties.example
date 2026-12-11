@@ -1,7 +1,11 @@
 # ==========================================================
 #  StorePro POS — Plantilla de configuración
-#  1) Copia este archivo como "config.properties" en la raíz del proyecto.
-#  2) Ajusta tus credenciales locales. config.properties está en .gitignore.
+#  1) Copia este archivo como "config.properties":
+#     - Desarrollo (IntelliJ): en la raíz del proyecto.
+#     - App instalada en macOS:   ~/Library/Application Support/StorePro/
+#     - App instalada en Windows: %APPDATA%\StorePro\
+#     (La app instalada crea esta plantilla sola la primera vez que se abre).
+#  2) Ajusta tus credenciales locales y guarda en UTF-8. config.properties está en .gitignore.
 # ==========================================================
 
 # Conexión MySQL 8.x

@@ -20,6 +20,7 @@ public class CategoriaService {
 
     /** Categorías registradas en la BD, ordenadas por nombre (lectura; cualquier rol). */
     public List<Categoria> listar() {
+        SesionUsuario.requerir();
         return Datos.ejecutar("Error al listar categorías", dao::listarCategorias);
     }
 

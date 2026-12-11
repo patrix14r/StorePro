@@ -32,6 +32,7 @@ public class VentaService {
      * @return el producto actualizado desde la BD
      */
     public Producto validarAgregar(int idProducto, int cantidad, List<DetalleVenta> carrito) {
+        SesionUsuario.requerir();
         if (cantidad <= 0) {
             throw new NegocioException("La cantidad debe ser mayor que 0.");
         }
@@ -44,6 +45,10 @@ public class VentaService {
             throw new NegocioException("Stock insuficiente para «" + p.getNombre() + "».\n"
                     + "Disponible: " + p.getStock() + " · En carrito: " + enCarrito
                     + " · Solicitado: " + cantidad);
+        }
+        if ((enCarrito + cantidad) * p.getPrecioVenta() > Validacion.MAX_IMPORTE) {
+            throw new NegocioException("El importe de «" + p.getNombre() + "» supera el máximo permitido "
+                    + "por venta (" + soles(Validacion.MAX_IMPORTE) + ").");
         }
         return p;
     }
@@ -66,11 +71,14 @@ public class VentaService {
      * @return vuelto redondeado a céntimos
      */
     public static double calcularVuelto(double total, Double efectivoRecibido) {
-        if (total <= 0) {
+        if (!Double.isFinite(total) || total <= 0) {
             throw new NegocioException("El total de la venta debe ser mayor que 0.");
         }
         if (efectivoRecibido == null) {
             return 0;
+        }
+        if (!Double.isFinite(efectivoRecibido)) {
+            throw new NegocioException("Escriba el efectivo recibido como un monto, por ejemplo 50 o 20.50.");
         }
         double recibido = Validacion.redondear(efectivoRecibido);
         if (recibido <= 0) {
@@ -107,16 +115,30 @@ public class VentaService {
             }
             porProducto.merge(d.getIdProducto(), d.getCantidad(), Integer::sum);
         }
+        Map<Integer, Producto> actuales = new LinkedHashMap<>();
         for (Map.Entry<Integer, Integer> e : porProducto.entrySet()) {
             Producto p = productoService.obtener(e.getKey());
+            actuales.put(p.getIdProducto(), p);
             if (e.getValue() > p.getStock()) {
                 throw new NegocioException("Stock insuficiente para «" + p.getNombre() + "». Disponible: "
                         + p.getStock() + ", en carrito: " + e.getValue() + ".");
             }
         }
+        // Nunca se cobra un precio distinto al del catálogo: si el administrador lo cambió
+        // mientras la venta estaba abierta, se avisa antes de registrar nada.
+        for (DetalleVenta d : carrito) {
+            Producto p = actuales.get(d.getIdProducto());
+            if (Validacion.redondear(d.getPrecioUnitario()) != Validacion.redondear(p.getPrecioVenta())) {
+                throw new PrecioCambiadoException(p, d.getPrecioUnitario());
+            }
+        }
         double total = calcularTotal(carrito);
         if (total <= 0) {
             throw new NegocioException("El total de la venta debe ser mayor que 0.");
+        }
+        if (total > Validacion.MAX_IMPORTE) {
+            throw new NegocioException("El total supera el máximo permitido por venta ("
+                    + soles(Validacion.MAX_IMPORTE) + "). Divida la venta en dos.");
         }
         int cliente = idCliente > 0 ? idCliente : ClienteService.ID_PUBLICO_GENERAL;
         try {
@@ -126,6 +148,20 @@ public class VentaService {
                     + ". Otro usuario pudo haber vendido ese stock. Actualice el carrito.", e);
         } catch (SQLException e) {
             throw Datos.traducir("No se pudo registrar la venta", e);
+        }
+    }
+
+    /**
+     * El precio de un producto del carrito cambió en el catálogo. La venta no se registra;
+     * la Caja actualiza los precios del carrito y pide volver a cobrar.
+     */
+    public static final class PrecioCambiadoException extends NegocioException {
+
+        private static final long serialVersionUID = 1L;
+
+        PrecioCambiadoException(Producto p, double precioCarrito) {
+            super("El precio de «" + p.getNombre() + "» cambió de " + soles(precioCarrito) + " a "
+                    + soles(p.getPrecioVenta()) + ". La venta no se registró: revise el total y vuelva a cobrar.");
         }
     }
 

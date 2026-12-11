@@ -30,6 +30,7 @@ public class ClienteService {
 
     /** Búsqueda por DNI desde Caja (cualquier rol). */
     public Optional<Cliente> buscarPorDni(String dni) {
+        SesionUsuario.requerir();
         if (!Validacion.esDni(dni)) {
             throw new NegocioException("El DNI debe tener exactamente 8 dígitos.");
         }

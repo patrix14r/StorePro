@@ -5,6 +5,7 @@ import javafx.scene.control.ButtonType;
 import javafx.scene.control.Dialog;
 import javafx.scene.control.TextFormatter;
 import javafx.scene.control.TextInputDialog;
+import javafx.scene.layout.Region;
 import javafx.stage.Modality;
 import javafx.stage.Stage;
 import javafx.stage.Window;
@@ -19,7 +20,12 @@ import java.util.Optional;
  * Cada diálogo se ancla a la ventana activa ({@code initOwner}) con modalidad de
  * ventana. Sin dueño, macOS abre el diálogo como ventana independiente y, si la app
  * está en pantalla completa, salta a otro escritorio (Space); con dueño se muestra
- * encima de la misma ventana, en el mismo escritorio.
+ * encima de la misma ventana, en el mismo escritorio. Si no hay ninguna ventana
+ * activa, el diálogo bloquea toda la aplicación: nunca queda un botón utilizable
+ * detrás (doble registro de una compra o una venta).
+ * <p>
+ * En Windows y Linux JavaFX recorta con "…" los mensajes largos de un {@link Alert};
+ * aquí el diálogo crece hasta mostrar el texto completo.
  */
 public final class AlertaUtil {
 
@@ -84,6 +90,8 @@ public final class AlertaUtil {
         alert.setTitle(titulo);
         alert.setHeaderText(null);
         alert.setContentText(mensaje);
+        alert.setResizable(true);
+        alert.getDialogPane().setMinHeight(Region.USE_PREF_SIZE);
         anclar(alert);
         VistaUtil.aplicarEstilos(alert.getDialogPane());
         return alert;
@@ -95,6 +103,8 @@ public final class AlertaUtil {
         if (dueno != null) {
             dialogo.initOwner(dueno);
             dialogo.initModality(Modality.WINDOW_MODAL);
+        } else {
+            dialogo.initModality(Modality.APPLICATION_MODAL);
         }
     }
 }

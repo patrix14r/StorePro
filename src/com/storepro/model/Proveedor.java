@@ -1,5 +1,7 @@
 package com.storepro.model;
 
+import java.util.Locale;
+
 public class Proveedor {
     private int idProveedor;
     private String ruc;
@@ -38,9 +40,9 @@ public class Proveedor {
         if (filtro == null || filtro.isBlank()) {
             return true;
         }
-        String f = filtro.toLowerCase().trim();
+        String f = filtro.toLowerCase(Locale.ROOT).trim();
         return (ruc != null && ruc.contains(f))
-                || (razonSocial != null && razonSocial.toLowerCase().contains(f))
+                || (razonSocial != null && razonSocial.toLowerCase(Locale.ROOT).contains(f))
                 || (telefono != null && telefono.contains(f));
     }
 
