@@ -29,7 +29,8 @@ import java.util.List;
  * Paleta azul eléctrico: las barras pasadas usan {@code -sp-bar} (azul vivo, no un lavado
  * apagado) y la del periodo actual {@code -sp-bar-activa} ({@code #0A66FF} en claro,
  * {@code #60A5FA} en oscuro), cada una con su variante {@code -hover}. En la dona,
- * Disponible va en el acento, Stock bajo en ámbar y Agotado en rojo vivo.
+ * Disponible va en el acento, Stock bajo en morado-magenta {@code -sp-stock-bajo}
+ * ({@code #A855F7} en claro, {@code #D946EF} en oscuro) y Agotado en rojo vivo.
  */
 final class Graficos {
 

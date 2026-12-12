@@ -349,7 +349,7 @@ public class InicioController implements Refrescable {
 
             boolean agotado = p.getStock() == 0;
             Label estado = new Label(agotado ? "Agotado" : p.getStock() + (p.getStock() == 1 ? " unidad" : " unidades"));
-            estado.getStyleClass().addAll("badge", agotado ? "badge-red" : "badge-amber");
+            estado.getStyleClass().addAll("badge", agotado ? "badge-red" : "badge-magenta");
             estado.setMinWidth(Region.USE_PREF_SIZE);
 
             listaAlertas.getChildren().add(fila(circuloIcono(Iconos.INVENTARIO, true), textos, estado,

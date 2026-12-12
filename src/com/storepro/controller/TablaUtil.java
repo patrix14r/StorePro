@@ -42,7 +42,11 @@ final class TablaUtil {
             precio.setCellValueFactory(new PropertyValueFactory<>("precioVenta"));
             precio.setCellFactory(Formato.celdaMoneda());
         }
-        if (stock != null) stock.setCellValueFactory(new PropertyValueFactory<>("stock"));
+        if (stock != null) {
+            stock.setCellValueFactory(new PropertyValueFactory<>("stock"));
+            // Las celdas heredan la clase: en filas de stock bajo el número va en magenta.
+            stock.getStyleClass().add("columna-stock");
+        }
     }
 
     /** Muestra cada producto del combo como "Nombre · Código" (el modelo no define toString). */
@@ -113,7 +117,11 @@ final class TablaUtil {
         return filtrada;
     }
 
-    /** Resalta filas con stock bajo (clase CSS "fila-stock-bajo") o agotado ("fila-agotado"). */
+    /**
+     * Marca filas con stock bajo (clase CSS "fila-stock-bajo": línea magenta a la izquierda)
+     * o agotado ("fila-agotado": línea roja). La fila no se tiñe; solo el número de stock
+     * toma el color.
+     */
     static void resaltarStockBajo(TableView<Producto> tabla) {
         int umbral = ProductoService.umbralStockBajo();
         tabla.setRowFactory(tv -> new TableRow<>() {

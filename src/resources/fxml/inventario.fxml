@@ -22,7 +22,7 @@
                    prefWidth="380" styleClass="search-field"/>
         <Region HBox.hgrow="ALWAYS"/>
         <!-- Filtros de estado del stock: también sirven de leyenda de colores de las filas. -->
-        <ToggleButton fx:id="tglStockBajo" text="Stock bajo" styleClass="badge, badge-amber, filtro-stock">
+        <ToggleButton fx:id="tglStockBajo" text="Stock bajo" styleClass="badge, badge-magenta, filtro-stock">
             <tooltip><Tooltip text="Mostrar solo productos con stock bajo"/></tooltip>
         </ToggleButton>
         <ToggleButton fx:id="tglAgotado" text="Agotado" styleClass="badge, badge-red, filtro-stock">

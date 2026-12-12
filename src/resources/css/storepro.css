@@ -61,9 +61,15 @@
     -sp-tecla-exito: rgba(2, 44, 34, 0.10);
     -sp-tecla-exito-borde: rgba(2, 44, 34, 0.30);
 
-    -sp-warning: #F59E0B;
+    /* Ámbar: solo avisos de texto (hint-warn: registros protegidos, venta anulada). */
     -sp-warning-text: #B45309;
-    -sp-warning-soft: #FEF4E2;
+
+    /* Morado-magenta "vuelta rápida": stock bajo. El sólido marca la línea lateral de
+       la fila, la dona y el borde del filtro; el texto (5.5:1 sobre blanco) va en
+       badges, el número de stock y el ícono de alertas. */
+    -sp-stock-bajo: #A855F7;
+    -sp-stock-bajo-text: #9333EA;
+    -sp-stock-bajo-soft: #F3E8FF;
 
     -sp-danger: #EF4444;
     -sp-danger-hover: #DC2626;
@@ -171,9 +177,11 @@
     -sp-tecla-exito: rgba(2, 44, 34, 0.12);
     -sp-tecla-exito-borde: rgba(2, 44, 34, 0.35);
 
-    -sp-warning: #F59E0B;
     -sp-warning-text: #FBBF24;
-    -sp-warning-soft: rgba(245, 158, 11, 0.14);
+
+    -sp-stock-bajo: #D946EF;
+    -sp-stock-bajo-text: #C084FC;
+    -sp-stock-bajo-soft: rgba(217, 70, 239, 0.16);
 
     -sp-danger: #EF4444;
     -sp-danger-hover: #F87171;
@@ -231,7 +239,7 @@
 }
 
 .icono-acento  { -fx-stroke: -sp-accent-text; }
-.icono-alerta  { -fx-stroke: -sp-warning-text; }
+.icono-alerta  { -fx-stroke: -sp-stock-bajo-text; }
 .icono-peligro { -fx-stroke: -sp-danger-text; }
 .icono-ok      { -fx-stroke: -sp-success-text; }
 .icono-blanco  { -fx-stroke: -sp-on-accent; }
@@ -623,7 +631,7 @@
 
 .dona-segmento  { -fx-fill: transparent; }
 .dona-ok        { -fx-stroke: -sp-accent; }
-.dona-bajo      { -fx-stroke: -sp-warning; }
+.dona-bajo      { -fx-stroke: -sp-stock-bajo; }
 .dona-agotado   { -fx-stroke: -sp-danger; }
 
 .dona-total {
@@ -646,7 +654,7 @@
 }
 
 .punto-ok      { -fx-background-color: -sp-accent; }
-.punto-bajo    { -fx-background-color: -sp-warning; }
+.punto-bajo    { -fx-background-color: -sp-stock-bajo; }
 .punto-agotado { -fx-background-color: -sp-danger; }
 
 .leyenda-texto {
@@ -702,7 +710,7 @@
 }
 
 .icono-circulo-alerta {
-    -fx-background-color: -sp-warning-soft;
+    -fx-background-color: -sp-stock-bajo-soft;
     -fx-border-color: transparent;
 }
 
@@ -1274,25 +1282,46 @@
     -fx-text-fill: -sp-text;
 }
 
+/* Estado del stock en las filas: ninguna fila se tiñe (un lavado de color se confunde
+   con la selección). Solo una línea de 3 px en el borde izquierdo (magenta si el stock
+   es bajo, rojo si está agotado) y el número de la columna Stock en ese color. La línea
+   es una capa de fondo encima del de la fila: un degradado con corte duro en 3 px y el
+   resto transparente. Así no mueve las celdas (un borde sí lo haría), funciona aunque
+   el fondo de la fila sea transparente (modo oscuro) y sigue en hover y selección. */
 .table-row-cell.fila-stock-bajo {
-    -fx-background-color: -sp-warning-soft;
-}
-
-.table-row-cell.fila-stock-bajo .table-cell {
-    -fx-text-fill: -sp-warning-text;
+    -sp-linea-stock: linear-gradient(from 0px 0px to 6px 0px,
+            -sp-stock-bajo 0%, -sp-stock-bajo 50%, transparent 50%, transparent 100%);
 }
 
 .table-row-cell.fila-agotado {
-    -fx-background-color: -sp-danger-soft;
+    -sp-linea-stock: linear-gradient(from 0px 0px to 6px 0px,
+            -sp-danger 0%, -sp-danger 50%, transparent 50%, transparent 100%);
 }
 
-.table-row-cell.fila-agotado .table-cell {
+.table-row-cell.fila-stock-bajo,
+.table-row-cell.fila-agotado {
+    -fx-background-color: -sp-fila, -sp-linea-stock;
+    -fx-background-insets: 0, 0;
+}
+
+.table-row-cell.fila-stock-bajo:filled:hover,
+.table-row-cell.fila-agotado:filled:hover {
+    -fx-background-color: -sp-hover, -sp-linea-stock;
+}
+
+.table-row-cell.fila-stock-bajo:filled:selected,
+.table-row-cell.fila-agotado:filled:selected {
+    -fx-background-color: -sp-selection, -sp-linea-stock;
+}
+
+.table-row-cell.fila-stock-bajo .table-cell.columna-stock {
+    -fx-text-fill: -sp-stock-bajo-text;
+    -fx-font-weight: bold;
+}
+
+.table-row-cell.fila-agotado .table-cell.columna-stock {
     -fx-text-fill: -sp-danger-text;
-}
-
-.table-row-cell.fila-stock-bajo:selected,
-.table-row-cell.fila-agotado:selected {
-    -fx-background-color: -sp-selection;
+    -fx-font-weight: bold;
 }
 
 /* Ventas anuladas (Historial): la fila pasa a tinta terciaria; el estado lo dice el badge. */
@@ -1424,10 +1453,10 @@
     -fx-font-weight: bold;
 }
 
-.badge-amber  { -fx-background-color: -sp-warning-soft; -fx-text-fill: -sp-warning-text; }
-.badge-red    { -fx-background-color: -sp-danger-soft;  -fx-text-fill: -sp-danger-text; }
-.badge-slate  { -fx-background-color: -sp-surface-2;    -fx-text-fill: -sp-text-2; }
-.badge-accent { -fx-background-color: -sp-accent-soft;  -fx-text-fill: -sp-accent-text; }
+.badge-magenta { -fx-background-color: -sp-stock-bajo-soft; -fx-text-fill: -sp-stock-bajo-text; }
+.badge-red     { -fx-background-color: -sp-danger-soft;      -fx-text-fill: -sp-danger-text; }
+.badge-slate   { -fx-background-color: -sp-surface-2;        -fx-text-fill: -sp-text-2; }
+.badge-accent  { -fx-background-color: -sp-accent-soft;      -fx-text-fill: -sp-accent-text; }
 
 /* Filtros de estado del stock (Inventario): badges que se pueden pulsar. El borde
    completo del color semántico marca el filtro activo; el texto no cambia de peso
@@ -1439,9 +1468,9 @@
     -fx-cursor: hand;
 }
 
-.filtro-stock:hover                { -fx-border-color: -sp-border-strong; }
-.filtro-stock.badge-amber:selected { -fx-border-color: -sp-warning; }
-.filtro-stock.badge-red:selected   { -fx-border-color: -sp-danger; }
+.filtro-stock:hover                  { -fx-border-color: -sp-border-strong; }
+.filtro-stock.badge-magenta:selected { -fx-border-color: -sp-stock-bajo; }
+.filtro-stock.badge-red:selected     { -fx-border-color: -sp-danger; }
 
 .filtro-stock:focused {
     -fx-effect: dropshadow(three-pass-box, -sp-focus, 4, 1, 0, 0);

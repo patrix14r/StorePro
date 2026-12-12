@@ -146,7 +146,7 @@
                 <SVGPath styleClass="icono, icono-sm, icono-alerta"><content><Iconos fx:constant="ALERTA"/></content></SVGPath>
                 <Label text="Alertas de stock" styleClass="card-title"/>
                 <Region HBox.hgrow="ALWAYS"/>
-                <Label fx:id="lblConteoAlertas" text="0" styleClass="badge, badge-amber"/>
+                <Label fx:id="lblConteoAlertas" text="0" styleClass="badge, badge-magenta"/>
             </HBox>
             <Label fx:id="lblUmbral" text="" styleClass="hint" wrapText="true"/>
             <ScrollPane fx:id="scrollAlertas" fitToWidth="true" hbarPolicy="NEVER" minHeight="0"
