@@ -1,6 +1,6 @@
 # Guía de uso — StorePro POS
 
-Guía práctica para dejar la bodega lista: datos del negocio en la boleta, impresora, exportación a Excel, instalación en Windows y macOS, y cómo generar los instaladores.
+Guía práctica para dejar la bodega lista: datos del negocio en la boleta, impresora, exportación a Excel, instalación en Windows y macOS y cómo generar los instaladores. Incluye además el mapa técnico: cómo se construyó StorePro y en qué archivo vive cada concepto de POO y de base de datos (sección 6).
 
 ---
 
@@ -257,13 +257,94 @@ El workflow descarga JDK 25, los JavaFX jmods de Gluon y Connector/J de Maven Ce
 | Windows: "Para generar .exe se necesita WiX Toolset" | Instale WiX y abra una consola nueva, o use `-Tipo app-image`. |
 | Tildes raras en la boleta | Guarde `config.properties` en UTF-8 (sección 1). |
 
+### 5.8 Ejecutar las pruebas de seguridad (antes de cada versión)
+
+La carpeta `test/` tiene la batería de **253 pruebas** de la auditoría de la versión 1.0. Es un arnés propio, sin JUnit: cada prueba imprime `[OK]` o `[FALLA]` y al final aparece el resumen. Conviene ejecutarla antes de generar los instaladores.
+
+| Grupo | Pruebas | ¿Necesita MySQL? |
+|---|---|---|
+| Boleta (XSS), CSV, rutas Windows/macOS, contraseñas, entradas extremas, bloqueo de intentos, mensajes sin detalles técnicos, vuelto, control de acceso por rol | 186 | No |
+| Inyección SQL, autenticación, registros protegidos por triggers, concurrencia (dos cajas, dos administradores), rollback, límites contra la BD, conexiones | 67 | Sí |
+
+**Necesita:** JDK 25, la carpeta `lib` del **JavaFX SDK** 26 (los `.jar`, no los jmods), `mysql-connector-j-9.3.0.jar` y, para las pruebas con BD, el cliente `mysql` en el PATH.
+
+1. Cree la configuración de pruebas (una sola vez) y complete `db.password`; el archivo está en `.gitignore`:
+   ```bash
+   cp test/config-pruebas.properties.example test/config-pruebas.properties
+   ```
+2. Ejecute la batería completa (macOS o Linux):
+   ```bash
+   JAVAFX_LIB="$HOME/javafx-sdk-26.0.2/lib" MYSQL_JAR="$HOME/mysql-connector-j-9.3.0/mysql-connector-j-9.3.0.jar" ./scripts/ejecutar-pruebas.sh bd
+   ```
+   Sin `bd` corre solo las 186 pruebas que no usan MySQL.
+3. Resultado esperado: `Pruebas OK: 253 · Fallos: 0`. Si algo falla, la línea `FALLO:` indica la sección y la prueba.
+
+El modo `bd` **recrea** la base `storepro_audit_test` desde `database/storepro.sql` (cambiando solo el nombre de la base). El script se niega a continuar si `db.url` no apunta a `storepro_audit_test`, y las propias pruebas lo vuelven a comprobar: los datos reales de `storepro_db` nunca se tocan. Todo lo que generan queda en `build/pruebas/`.
+
+En Windows, ejecute el script desde Git Bash o WSL, o compile y ejecute a mano con `javac`/`java` siguiendo los mismos pasos del script (en el classpath de Windows el separador es `;`).
+
 ---
 
-## 6. Siguientes pasos recomendados
+## 6. Arquitectura, evolución y mapa de conceptos de POO
 
-### Pendientes tras la Fase 5
+Esta sección es para quien estudia o mantiene el código: cómo se construyó StorePro y en qué archivo vive cada concepto de Programación Orientada a Objetos y de base de datos. Las rutas son relativas a `src/com/storepro/` salvo que se indique otra cosa.
 
-- **Ícono de la app**: los íconos oficiales viven en `src/resources/images/`. `storepro-icon.png` es el ícono de la ventana (lo carga `App`); `storepro.icns` (macOS) y `storepro.ico` (Windows) los pasan los scripts a jpackage con `--icon` y no entran al jar. Si falta uno, el script avisa y usa el ícono genérico de Java.
+### 6.1 Cómo se construyó, paso a paso
+
+| Paso | Qué se hizo | Dónde quedó |
+|---|---|---|
+| **1. Base de datos** | Se diseñó el modelo relacional (categorías, productos, usuarios, clientes, proveedores, la tabla N:M `proveedor_producto`, ventas y compras con su detalle) con claves foráneas, `CHECK` de precios y formatos, dos procedimientos almacenados y una vista. Todo en un único script reproducible. | `database/storepro.sql` |
+| **2. Modelo** | Clases y *records* que representan las tablas y los resultados de reportes, con atributos privados y la jerarquía `Persona` → `Cliente`. | `model/` |
+| **3. Acceso a datos (DAO)** | Una clase DAO por entidad, con SQL parametrizado, `try-with-resources` y transacciones. `Conexion` lee las credenciales de `config.properties`; `Consultas` agrupa utilidades JDBC repetidas. | `dao/` |
+| **4. Reglas de negocio (Service)** | Validaciones en tres niveles, control de roles (`SesionUsuario.requerirAdmin()`), totales, bloqueo de intentos y traducción de errores de MySQL a mensajes para el usuario (`Datos`). | `service/`, `util/Validacion.java` |
+| **5. Interfaz (MVC con FXML)** | Una vista FXML por pantalla, cada una con su controller; el menú lateral carga las vistas en el centro de la ventana y las recarga al mostrarse (`Refrescable`). | `controller/`, `src/resources/fxml/` |
+| **6. Seguridad** | Contraseñas PBKDF2, bloqueo progresivo de login y PIN, cuentas y registros protegidos (servicio + triggers), alertas sin detalles técnicos. | `util/PasswordUtil.java`, `service/ControlIntentos.java`, `service/UsuarioService.java`, triggers del script SQL |
+| **7. Fase 1: diseño** | Tema Claro/Oscuro en tiempo real con *tokens* de color, panel responsivo y filtros de Inventario. | `controller/Tema.java`, `src/resources/css/storepro.css`, `DESIGN.md` |
+| **8. Fase 2: CRUDs** | Productos, categorías, proveedores (con su catálogo y precio referencial) y clientes. | `ProductosController`, `CategoriasController`, `ProveedoresController`, `ClientesController` y sus servicios |
+| **9. Fase 3: analítica** | Ganancia con costo histórico (`detalle_ventas.costo_unitario`), panel 7 días / mes / 6 meses, historial con anulación y cierre de caja. | `dao/ReporteDAO.java`, `service/ReporteService.java`, `service/DashboardService.java` |
+| **10. Fase 4: caja y documentos** | Cobro en capa modal con vuelto, boleta de 72 mm (impresión y HTML) y exportación CSV. | `controller/CajaController.java`, `util/TicketUtil.java`, `util/CsvUtil.java` |
+| **11. Fase 5: multiplataforma y empaquetado** | Rutas con `Path`, UTF-8 explícito, configuración en la carpeta del usuario, atajos por sistema e instaladores con `jpackage` (local y GitHub Actions). | `util/Plataforma.java`, `util/Configuracion.java`, `scripts/`, `.github/workflows/build-installers.yml` |
+| **12. Cierre v1.0** | Tema azul eléctrico, login *split-screen*, íconos oficiales (`.png`, `.icns`, `.ico`), auditoría de precios «cero no es un precio» y 253 pruebas de seguridad superadas. | `src/resources/images/`, `util/Validacion.java`, `test/`, `scripts/ejecutar-pruebas.sh` |
+
+### 6.2 Mapa de conceptos de POO y de base de datos
+
+| Concepto | Dónde vive | Cómo se aplica |
+|---|---|---|
+| **Clase y objeto** | `model/Producto.java`, `model/Venta.java`, `model/DetalleVenta.java` | Cada fila de la BD se convierte en un objeto (`new Producto(...)`) que viaja entre capas. |
+| **Encapsulamiento** | `model/` (por ejemplo `Producto`, `Cliente`, `Usuario`) | Atributos `private` con *getters* y *setters*; `Persona` usa `protected` para que solo sus subclases accedan a `id`, `nombre` y `numDocumento`. Las clases utilitarias (`Validacion`, `ValidadorUI`, `AlertaUtil`) tienen constructor privado. `SesionUsuario` guarda el usuario en sesión sin exponer su contraseña. |
+| **Herencia** | `model/Persona.java` → `model/Cliente.java` | `Cliente extends Persona` hereda `id`, `nombre` y `numDocumento`, reutiliza sus constructores con `super(...)` y agrega teléfono, dirección y reglas propias (`getTipoDocumento()`, `esPublicoGeneral()`). También hay herencia en las excepciones: `NegocioException extends RuntimeException`, `VentaService.PrecioCambiadoException extends NegocioException` y `dao/StockInsuficienteException extends SQLException`. |
+| **Polimorfismo** | `controller/Refrescable.java` + `controller/MenuController.java` (línea ~209) | 13 controllers implementan la interfaz `Refrescable`; el menú no sabe qué vista tiene delante y solo llama `r.refrescar()` (`instanceof Refrescable r`): cada vista recarga sus datos a su manera. |
+| **Polimorfismo (sobrescritura y excepciones)** | `model/Proveedor.java`, `model/Categoria.java` (`@Override toString()`); `service/VentaService.java` (línea ~151); `controller/CajaController.java` (línea ~446) | `toString()` sobrescrito decide cómo se muestra el objeto en un `ComboBox`. `catch (StockInsuficienteException e)` atrapa un caso particular de `SQLException`, y Caja atrapa `PrecioCambiadoException` antes que cualquier otra `NegocioException`. |
+| **Interfaces funcionales y genéricos** | `service/Datos.java` | `Datos.ejecutar("contexto", () -> dao.metodo())` recibe una lambda (`Operacion<T>`, genérica) y traduce la `SQLException` a `NegocioException` en un solo lugar. |
+| **Records y enums** | `model/ResumenDashboard.java`, `model/CierreCaja.java`, `model/Comprobante.java` (records); `model/EstadoVenta.java`, `model/PeriodoGrafico.java`, `MenuController.Vista` (enums) | Datos inmutables de reportes como *records*; estados y periodos como `enum` con atributos (cada `Vista` sabe su FXML, su título y si es solo para Administrador). |
+| **Colecciones** | `ArrayList`: listados de todos los DAO (por ejemplo `dao/ClienteDAO.java`). `LinkedHashMap`: `service/VentaService.java` y `service/CompraService.java` (suman cantidades por producto conservando el orden). `EnumMap`: `controller/MenuController.java` (botón y controller por vista). `ObservableList`: `controller/CajaController.java` (catálogo y carrito). `FilteredList` / `SortedList`: `controller/TablaUtil.java` | Los DAO devuelven `List<…>`; la UI las envuelve en `ObservableList` para que las tablas se actualicen solas, y `TablaUtil` arma el *pipeline* `ObservableList → FilteredList → SortedList → TableView` para buscar y ordenar en tiempo real. |
+| **Patrón DAO** | `dao/` (`ProductoDAO`, `VentaDAO`, `CompraDAO`, `ClienteDAO`, `ReporteDAO`, …), `dao/Conexion.java`, `dao/Consultas.java` | Todo el SQL vive aquí y nada más; los métodos lanzan `SQLException`. Ningún controller crea un DAO. |
+| **Capa Service** | `service/` (`ProductoService`, `VentaService`, `CompraService`, `UsuarioService`, `ReporteService`, …) | Reglas de negocio y roles. Es la única capa que usan los controllers; lanza `NegocioException` con mensajes en español para el usuario. No importa clases de JavaFX. |
+| **MVC con FXML** | Vista: `src/resources/fxml/*.fxml` + `src/resources/css/storepro.css`. Controlador: `controller/` (`@FXML`, `fx:controller`). Modelo: `model/` + `service/` | Por ejemplo `caja.fxml` declara `fx:controller="com.storepro.controller.CajaController"`; las vistas se cargan solo con `util/VistaUtil.loader("x.fxml")`. Las secciones (Mantenimiento, Reportes) usan `fx:include`. |
+| **`PreparedStatement`** | Todos los DAO (por ejemplo `dao/ClienteDAO.java`, `dao/VentaDAO.java`) | SQL con parámetros `?` y `setString`/`setInt`/`setDouble`: los datos nunca se concatenan al SQL, por eso no hay inyección. |
+| **`CallableStatement` (2 procedimientos almacenados)** | `dao/ProductoDAO.java` → `{CALL sp_actualizar_producto(?, ?, ?, ?)}` (línea ~65). `dao/CompraDAO.java` → `{CALL sp_agregar_stock(?, ?)}` (línea ~50). Definidos en `database/storepro.sql` | `con.prepareCall(...)` ejecuta el SP. `sp_actualizar_producto` valida nombre, precio > 0 y stock ≥ 0 con `SIGNAL`; `sp_agregar_stock` exige cantidad > 0 y suma el stock de cada línea de compra. |
+| **Transacciones ACID (`commit` / `rollback`)** | `dao/VentaDAO.java` (`registrarVenta`, `anularVenta`), `dao/CompraDAO.java` (`registrarCompra`), `dao/ProductoDAO.java` (`actualizarProducto`); `dao/Consultas.java` (`revertir`, `restaurarAutoCommit`) | `setAutoCommit(false)` → cabecera, detalle y stock → `commit()`; ante cualquier error, `Consultas.revertir` hace `rollback()` y en `finally` se restaura el *autocommit*. El stock se descuenta con `UPDATE … WHERE stock >= ?`: si afecta 0 filas, la venta entera se revierte. |
+| **Triggers de MySQL** | `database/storepro.sql`: `trg_clientes_proteger_actualizacion` / `_eliminacion`, `trg_usuarios_proteger_principal_actualizacion` / `_eliminacion`, `trg_ventas_proteger_eliminacion`, `trg_ventas_proteger_anulada` | Última línea de defensa en la BD aunque alguien salte la app: «Público General» y el Administrador principal no se borran ni se degradan, las ventas no se eliminan y una venta anulada ya no cambia. Lanzan `SIGNAL SQLSTATE '45000'`, que `service/Datos.java` traduce a un mensaje claro. |
+| **Restricciones `CHECK` y claves foráneas** | `database/storepro.sql` (`ck_productos_precio_*`, `ck_pp_precio`, `ck_dv_*`, `ck_dc_*`, `FOREIGN KEY … ON DELETE RESTRICT`) | Precios y cantidades > 0, stock ≥ 0, formatos de DNI/RUC/teléfono y estados válidos se vuelven a exigir en MySQL; una categoría con productos o un producto con ventas no se puede borrar. |
+| **Visibilidad de paquete en las pruebas** | `test/com/storepro/…` (mismos paquetes que `src/`), `test/com/storepro/service/PruebasPuente.java` | Las pruebas se declaran en los mismos paquetes que el código, así pueden usar miembros *package-private* (sin `public`) como `Datos.ejecutar` sin abrir la API de la aplicación. |
+| **Validación en 3 niveles** | UI: `util/ValidadorUI.java` (`TextFormatter`). Service: `util/Validacion.java` (`esPrecioValido`, `MAX_*`). BD: `CHECK` y SPs | La misma regla («cero no es un precio») se aplica al escribir, al guardar y en la base de datos. |
+
+### 6.3 Recorrido de una venta por las capas
+
+1. **Vista** (`caja.fxml`): el cajero escanea un código y pulsa F9.
+2. **Controller** (`CajaController`): lee los campos con `ValidadorUI`, muestra la capa de cobro y llama `ventaService.registrarVenta(carrito, idCliente)`.
+3. **Service** (`VentaService`): exige sesión, revalida cantidades y precios, compara el precio con el catálogo actual (si cambió, `PrecioCambiadoException`) y calcula el total.
+4. **DAO** (`VentaDAO.registrarVenta`): abre una transacción, inserta la cabecera y el detalle (copiando `costo_unitario` con `INSERT … SELECT`), descuenta el stock con `UPDATE … WHERE stock >= ?` y hace `commit` o `rollback`.
+5. **MySQL**: los `CHECK` y las claves foráneas validan cada fila; los triggers impiden borrar la venta después.
+6. **De vuelta en la vista**: Caja muestra el resumen con *Imprimir boleta* (`TicketUtil`) y *Nueva venta*.
+
+---
+
+## 7. Siguientes pasos recomendados
+
+### Pendientes tras la versión 1.0
+
+- **Ícono de la app** (resuelto en 1.0): los íconos oficiales viven en `src/resources/images/`. `storepro-icon.png` es el ícono de la ventana (lo carga `App`); `storepro.icns` (macOS) y `storepro.ico` (Windows) los pasan los scripts a jpackage con `--icon` y no entran al jar. En el `.dmg` generado, `Info.plist` apunta a `StorePro POS.icns`, que es idéntico a `storepro.icns`. Si falta uno, el script avisa y usa el ícono genérico de Java.
 - **Firma y notarización**: firmar el `.dmg` con un *Developer ID* de Apple (`MAC_SIGN_IDENTITY`, ver sección 5.5) y notarizarlo con `xcrun notarytool`; firmar el `.exe`/`.msi` con un certificado de firma de código (Authenticode). Así macOS y Windows dejan de mostrar el aviso de "desarrollador no identificado".
 - **Respaldo de la base de datos**: botón o tarea diaria con `mysqldump` y restauración guiada.
 - **Migración a Maven o Gradle** si el proyecto crece (los scripts ya compilan sin IntelliJ).
@@ -277,4 +358,4 @@ El workflow descarga JDK 25, los JavaFX jmods de Gluon y Connector/J de Maven Ce
 - **Medios de pago** (efectivo, Yape/Plin, tarjeta) registrados por venta y desglosados en el cierre de caja.
 - **Apertura y cierre de turno** con monto inicial de caja y arqueo (efectivo contado vs. esperado).
 - **Exportación a PDF** del cierre de caja y del historial.
-- **Pruebas automatizadas** de los servicios (JUnit) ejecutadas antes de cada versión.
+- **Pruebas en JUnit y en CI**: la batería de 253 pruebas ya vive en `test/` (sección 5.8). Si el proyecto migra a Maven o Gradle, conviene pasarla a JUnit 5 y ejecutarla en GitHub Actions antes de generar los instaladores.

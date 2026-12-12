@@ -120,8 +120,9 @@ public final class ValidadorUI {
         }
         try {
             double valor = Double.parseDouble(txt);
-            if (valor <= 0) {
-                throw new NegocioException(capitalizar(nombre) + " debe ser mayor que S/ 0.00.");
+            // Misma regla que los servicios: "0", "0.00", "00.0" o un valor que redondee a 0.00 no pasan.
+            if (!Validacion.esPrecioValido(valor)) {
+                throw new NegocioException(capitalizar(nombre) + " debe ser mayor que S/ 0.00 y no superar S/ 9,999,999.99.");
             }
             return Validacion.redondear(valor);
         } catch (NumberFormatException e) {

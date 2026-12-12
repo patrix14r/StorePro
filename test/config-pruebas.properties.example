@@ -1,0 +1,16 @@
+# =====================================================================
+#  StorePro POS — Configuración de la batería de pruebas
+# ---------------------------------------------------------------------
+#  Copie este archivo como test/config-pruebas.properties (ignorado en Git)
+#  y complete db.password. Las pruebas de BD SOLO corren contra la base
+#  aislada storepro_audit_test: scripts/ejecutar-pruebas.sh bd la recrea
+#  desde database/storepro.sql y nunca toca storepro_db.
+# =====================================================================
+db.url=jdbc:mysql://localhost:3306/storepro_audit_test?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=America/Lima
+db.user=root
+db.password=
+
+# Valores que las pruebas esperan: no los cambie.
+app.recovery.pin=4321
+app.stock.minimo=10
+negocio.nombre=Bodega Ñandú & Hijos

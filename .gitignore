@@ -9,6 +9,8 @@ config.properties
 *.env
 .env*
 !config.properties.example
+# Configuración de la batería de pruebas (lleva la contraseña de MySQL).
+test/config-pruebas.properties
 *.pem
 *.key
 *.p12
@@ -27,6 +29,9 @@ config.properties
 CLAUDE.md
 DESIGN.md
 PRODUCT.md
+
+# Guía de uso y mapa técnico (documento local, fuera del repositorio)
+GUIA.md
 
 # ---------- Compilación / artefactos ----------
 # build/ y dist/ los generan scripts/empaquetar-* (clases, jar e instaladores).

@@ -36,8 +36,12 @@ public class VentaService {
         if (cantidad <= 0) {
             throw new NegocioException("La cantidad debe ser mayor que 0.");
         }
+        if (cantidad > Validacion.MAX_CANTIDAD) {
+            throw new NegocioException("La cantidad no puede superar " + Validacion.MAX_CANTIDAD + " unidades.");
+        }
         Producto p = productoService.obtener(idProducto);
-        if (p.getPrecioVenta() <= 0) {
+        // Cero no es un precio: tampoco un valor que redondee a S/ 0.00, NaN o infinito.
+        if (!Validacion.esPrecioValido(p.getPrecioVenta())) {
             throw new NegocioException("El producto «" + p.getNombre() + "» no tiene un precio de venta válido.");
         }
         int enCarrito = cantidadEnCarrito(carrito, idProducto);
@@ -110,7 +114,8 @@ public class VentaService {
         }
         Map<Integer, Integer> porProducto = new LinkedHashMap<>();
         for (DetalleVenta d : carrito) {
-            if (d.getCantidad() <= 0 || d.getPrecioUnitario() <= 0) {
+            if (d.getCantidad() <= 0 || d.getCantidad() > Validacion.MAX_CANTIDAD
+                    || !Validacion.esPrecioValido(d.getPrecioUnitario())) {
                 throw new NegocioException("El carrito contiene cantidades o precios inválidos.");
             }
             porProducto.merge(d.getIdProducto(), d.getCantidad(), Integer::sum);
